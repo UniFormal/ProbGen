@@ -32,13 +32,13 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
       for (answer <- List(expected.mkString, expected.mkString(", "),
         expected.mkString("[" , ",", "]"), expected.mkString(" \t").toLowerCase))
         assert(q.check(answer) == Correct(), answer)
-      assert(q.check(expected.reverse.mkString).isInstanceOf[Incorrect])
+      if (expected.reverse != expected) assert(q.check(expected.reverse.mkString) != Correct())
       assert(q.check("AAAA").isInstanceOf[Incorrect])
       assert(q.check("Z").isInstanceOf[MalformedInput])
     }
   }
 
-  test("search handles shared nodes, cheaper paths, alphabetical ties, and early goals") {
+  test("tree search reports first-time visits with path costs, ties, and early goals") {
     import HeuristicSearchAlgorithm._
     val graph = HeuristicSearchGraph(
       List("A", "B", "C", "D", "E").map(n => HeuristicSearchNode(n, Some(0))),
@@ -53,6 +53,39 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
     }
   }
 
+  test("repeated fringe entries are omitted from answers without consuming the four visits") {
+    val graph = HeuristicSearchGraph(
+      List("A", "B", "C", "D", "E", "F").map(n => HeuristicSearchNode(n, Some(0))),
+      List(("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E"), ("E", "F"))
+        .map { case (from, to) => HeuristicSearchEdge(from, to, Some(1)) }, "A")
+    val p = HeuristicSearchProblem(graph,
+      graph.nodes.zipWithIndex.map { case (n, i) => n.name -> (0.0, i.toDouble) }.toMap)
+    import HeuristicSearchAlgorithm._
+    for (algorithm <- List(BreadthFirst, UniformCost, Greedy, AStar)) {
+      assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == "BCDE")
+      assert(HeuristicSearch.nextExpansions(graph, algorithm, 20).mkString == "BCDEF")
+      val q = p.questions.find(_.algorithm == algorithm).get
+      assert(q.check("BCDE") == Correct())
+      assert(q.check("B, C, D, E") == Correct())
+      assert(q.check("BCDD") != Correct())
+    }
+    assert(HeuristicSearch.nextExpansions(graph, DepthFirst).mkString == "BDEF")
+  }
+
+  test("A* re-expands a cheaper path to an already recorded state with an inconsistent heuristic") {
+    val graph = HeuristicSearchGraph(
+      List(("A", 1), ("B", 1), ("C", 8), ("D", 1), ("E", 1), ("F", 8), ("G", 0))
+        .map { case (name, h) => HeuristicSearchNode(name, Some(h)) },
+      List(("A", "B", 5), ("A", "C", 1), ("A", "E", 12), ("B", "D", 1),
+        ("C", "D", 1), ("D", "F", 1), ("F", "G", 10), ("E", "G", 1))
+        .map { case (from, to, cost) => HeuristicSearchEdge(from, to, Some(cost)) }, "A")
+    assert(graph.inconsistentEdges.nonEmpty)
+    assert(graph.nodes.forall(n => graph.minimumCostsToGoal(n.name).forall(n.heuristic.get <= _)))
+    // D is selected twice. Its cheaper second path brings F ahead of E.
+    assert(HeuristicSearch.nextExpansions(graph, HeuristicSearchAlgorithm.AStar).mkString == "BDCF")
+    assert(HeuristicSearch.nextExpansions(graph, HeuristicSearchAlgorithm.AStar, 20).mkString == "BDCFEG")
+  }
+
   test("partial credit counts only the correct prefix and uses half-point awards") {
     def chain(names: List[String]) = HeuristicSearchProblem(
       HeuristicSearchGraph(names.map(n => HeuristicSearchNode(n, Some(0))),
@@ -65,12 +98,15 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
       for (typed <- List(answer.mkString, answer.mkString(", "))) {
         val result = q.check(typed)
         assert(q.awardedPoints(result) == expectedPoints)
+        assert(result.messageHtml(q.pts).contains(
+          s"starts with $prefix correct ${Scoring.plural(prefix, "node", "nodes")} out of 4"))
         if (expectedPoints > 0) {
           assert(result.isInstanceOf[PartiallyCorrect])
           assert(result.messageHtml(q.pts).contains(Scoring.points(expectedPoints) + " of"))
         } else assert(result.isInstanceOf[Incorrect])
       }
       assert(q.check("BCDE") == Correct())
+      assert(q.check("BCDEA").messageHtml(q.pts).contains("starts with 4 correct nodes out of 4"))
       assert(q.awardedPoints(q.check("BCDEA")) == (if (q.pts == 1) 0.5 else 1.5))
       assert(q.check("BZDE").isInstanceOf[MalformedInput])
     }
