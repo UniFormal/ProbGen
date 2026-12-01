@@ -6,13 +6,13 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
   def intro() = SSnippet(List(
     x"Each node shows its name and heuristic value. Each directed edge is labeled with its cost.",
     SHeuristicSearchGraph(graph, positions),
-    x"Assume you have already expanded the root node A. The goal is node ${graph.nodes.map(_.name).max}. For the search-algorithm questions, list the next expanded nodes and the goal state if it is reached, up to 4 entries in total. Use the lecture's tree-search algorithm: expand a state again whenever it is selected from the fringe via another path, and repeat its letter in your answer. Stop when the goal is selected from the fringe and include it as the last letter. If there is a tie, break it using alphabetical order."
+    x"Assume you have already expanded the root node A. The goal is node ${graph.nodes.map(_.name).max}. For the search-algorithm questions, list up to the next 4 nodes expanded by the respective algorithm. Stop when the goal is reached and list each state only once in your answer. If there is a tie, break it using alphabetical order."
   ), "\n")
 
   class ExpansionQuestion(val algorithm: HeuristicSearchAlgorithm)
       extends Subproblem(algorithm.toString, algorithm.points, 2) {
     lazy val expected: List[String] = HeuristicSearch.nextExpansions(graph, algorithm)
-    override def answerHint = "up to four nodes, including repeats, e.g. BCDD or B,C,D,D"
+    override def answerHint = "up to four nodes in order, e.g. BCDE or B,C,D,E"
     def question() = x"${algorithm.title}"
     def solution() = SText(expected.mkString(", "))
 
@@ -35,7 +35,7 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
           val credited = math.min(prefix, expected.size - 1)
           val points = if (pts == 1) (credited / 2) * 0.5 else credited * 0.5
           val hint = s"Your answer starts with $prefix correct ${Scoring.plural(prefix, "node", "nodes")} out of ${expected.size}. " +
-            "Check the expansion order and answer length. Start after A, break ties alphabetically, and include repeated expansions through different paths."
+            "Check the expansion order and answer length. Start after A, break ties alphabetically, and list each state only once in your answer."
           if (points > 0) PartiallyCorrect(points / pts, hint)
           else Incorrect(hint)
         }

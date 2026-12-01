@@ -9,8 +9,8 @@ enum HeuristicSearchAlgorithm(val title: String, val points: Int) {
 }
 
 object HeuristicSearch {
-  /** Lecture tree search, recording at most count selections after the root.
-    * Each fringe node represents a path, so states may occur more than once.
+  /** Lecture tree search, recording at most count first-time visits after the root.
+    * Repeated states are still expanded, but appear only once in the answer.
     */
   def nextExpansions(
       problem: HeuristicSearchGraph,
@@ -22,6 +22,7 @@ object HeuristicSearch {
     val goal = problem.nodes.map(_.name).max
     val successors = problem.edges.groupBy(_.from)
     var fringe = List(Node(problem.root, 0, 0))
+    var recorded = Set(problem.root)
     val result = List.newBuilder[String]
     var selected = 0
 
@@ -48,7 +49,8 @@ object HeuristicSearch {
         fringe = fringe.sortBy(node => (priority(node), node.name))
       val node = fringe.head
       fringe = fringe.tail
-      if (node.name != problem.root) {
+      if (!recorded(node.name)) {
+        recorded += node.name
         result += node.name
         selected += 1
       }

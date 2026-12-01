@@ -26,7 +26,7 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
   test("search answers accept compact letters, commas, lowercase, and whitespace") {
     for (p <- problems; q <- p.questions) {
       val expected = q.expected
-      assert(!expected.contains("A"))
+      assert(expected.distinct == expected && !expected.contains("A"))
       assert(expected.size == 4 || expected.last == p.graph.nodes.last.name)
       assert(!expected.dropRight(1).contains(p.graph.nodes.last.name))
       for (answer <- List(expected.mkString, expected.mkString(", "),
@@ -38,42 +38,52 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
     }
   }
 
-  test("lecture tree search keeps repeated states, path costs, ties, and early goals") {
+  test("tree search reports first-time visits with path costs, ties, and early goals") {
     import HeuristicSearchAlgorithm._
     val graph = HeuristicSearchGraph(
       List("A", "B", "C", "D", "E").map(n => HeuristicSearchNode(n, Some(0))),
       List(("A", "B", 5), ("A", "C", 1), ("C", "B", 1),
         ("B", "D", 1), ("C", "D", 2), ("D", "E", 1))
         .map { case (from, to, cost) => HeuristicSearchEdge(from, to, Some(cost)) }, "A")
-    val answers = List(DepthFirst -> "BDE", BreadthFirst -> "BCBD",
-      UniformCost -> "CBDD", Greedy -> "BCBD", AStar -> "CBDD")
+    val answers = List(DepthFirst -> "BDE", BreadthFirst -> "BCDE",
+      UniformCost -> "CBDE", Greedy -> "BCDE", AStar -> "CBDE")
     for ((algorithm, expected) <- answers) {
       assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == expected)
       assert(HeuristicSearch.nextExpansions(graph.copy(edges = graph.edges.reverse), algorithm).mkString == expected)
     }
   }
 
-  test("repeated expansions generate successors again and deduplicated answers lose credit") {
+  test("repeated fringe entries are omitted from answers without consuming the four visits") {
     val graph = HeuristicSearchGraph(
       List("A", "B", "C", "D", "E", "F").map(n => HeuristicSearchNode(n, Some(0))),
       List(("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E"), ("E", "F"))
         .map { case (from, to) => HeuristicSearchEdge(from, to, Some(1)) }, "A")
     val p = HeuristicSearchProblem(graph,
       graph.nodes.zipWithIndex.map { case (n, i) => n.name -> (0.0, i.toDouble) }.toMap)
-    for (q <- p.questions) {
-      assert(q.check(q.expected.mkString) == Correct())
-      if (q.expected.distinct != q.expected) {
-        assert(q.check(q.expected.distinct.mkString) != Correct())
-        assert(q.check("BCDE") != Correct())
-      }
-    }
     import HeuristicSearchAlgorithm._
     for (algorithm <- List(BreadthFirst, UniformCost, Greedy, AStar)) {
-      assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == "BCDD")
-      assert(HeuristicSearch.nextExpansions(graph, algorithm, 20).mkString == "BCDDEEF")
-      assert(p.questions.find(_.algorithm == algorithm).get.check("B, C, D, D") == Correct())
+      assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == "BCDE")
+      assert(HeuristicSearch.nextExpansions(graph, algorithm, 20).mkString == "BCDEF")
+      val q = p.questions.find(_.algorithm == algorithm).get
+      assert(q.check("BCDE") == Correct())
+      assert(q.check("B, C, D, E") == Correct())
+      assert(q.check("BCDD") != Correct())
     }
     assert(HeuristicSearch.nextExpansions(graph, DepthFirst).mkString == "BDEF")
+  }
+
+  test("A* re-expands a cheaper path to an already recorded state with an inconsistent heuristic") {
+    val graph = HeuristicSearchGraph(
+      List(("A", 1), ("B", 1), ("C", 8), ("D", 1), ("E", 1), ("F", 8), ("G", 0))
+        .map { case (name, h) => HeuristicSearchNode(name, Some(h)) },
+      List(("A", "B", 5), ("A", "C", 1), ("A", "E", 12), ("B", "D", 1),
+        ("C", "D", 1), ("D", "F", 1), ("F", "G", 10), ("E", "G", 1))
+        .map { case (from, to, cost) => HeuristicSearchEdge(from, to, Some(cost)) }, "A")
+    assert(graph.inconsistentEdges.nonEmpty)
+    assert(graph.nodes.forall(n => graph.minimumCostsToGoal(n.name).forall(n.heuristic.get <= _)))
+    // D is selected twice. Its cheaper second path brings F ahead of E.
+    assert(HeuristicSearch.nextExpansions(graph, HeuristicSearchAlgorithm.AStar).mkString == "BDCF")
+    assert(HeuristicSearch.nextExpansions(graph, HeuristicSearchAlgorithm.AStar, 20).mkString == "BDCFEG")
   }
 
   test("partial credit counts only the correct prefix and uses half-point awards") {
