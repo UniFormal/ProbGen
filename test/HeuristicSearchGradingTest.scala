@@ -26,31 +26,54 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
   test("search answers accept compact letters, commas, lowercase, and whitespace") {
     for (p <- problems; q <- p.questions) {
       val expected = q.expected
-      assert(expected.distinct == expected && !expected.contains("A"))
+      assert(!expected.contains("A"))
       assert(expected.size == 4 || expected.last == p.graph.nodes.last.name)
       assert(!expected.dropRight(1).contains(p.graph.nodes.last.name))
       for (answer <- List(expected.mkString, expected.mkString(", "),
         expected.mkString("[" , ",", "]"), expected.mkString(" \t").toLowerCase))
         assert(q.check(answer) == Correct(), answer)
-      assert(q.check(expected.reverse.mkString).isInstanceOf[Incorrect])
+      if (expected.reverse != expected) assert(q.check(expected.reverse.mkString) != Correct())
       assert(q.check("AAAA").isInstanceOf[Incorrect])
       assert(q.check("Z").isInstanceOf[MalformedInput])
     }
   }
 
-  test("search handles shared nodes, cheaper paths, alphabetical ties, and early goals") {
+  test("lecture tree search keeps repeated states, path costs, ties, and early goals") {
     import HeuristicSearchAlgorithm._
     val graph = HeuristicSearchGraph(
       List("A", "B", "C", "D", "E").map(n => HeuristicSearchNode(n, Some(0))),
       List(("A", "B", 5), ("A", "C", 1), ("C", "B", 1),
         ("B", "D", 1), ("C", "D", 2), ("D", "E", 1))
         .map { case (from, to, cost) => HeuristicSearchEdge(from, to, Some(cost)) }, "A")
-    val answers = List(DepthFirst -> "BDE", BreadthFirst -> "BCDE",
-      UniformCost -> "CBDE", Greedy -> "BCDE", AStar -> "CBDE")
+    val answers = List(DepthFirst -> "BDE", BreadthFirst -> "BCBD",
+      UniformCost -> "CBDD", Greedy -> "BCBD", AStar -> "CBDD")
     for ((algorithm, expected) <- answers) {
       assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == expected)
       assert(HeuristicSearch.nextExpansions(graph.copy(edges = graph.edges.reverse), algorithm).mkString == expected)
     }
+  }
+
+  test("repeated expansions generate successors again and deduplicated answers lose credit") {
+    val graph = HeuristicSearchGraph(
+      List("A", "B", "C", "D", "E", "F").map(n => HeuristicSearchNode(n, Some(0))),
+      List(("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E"), ("E", "F"))
+        .map { case (from, to) => HeuristicSearchEdge(from, to, Some(1)) }, "A")
+    val p = HeuristicSearchProblem(graph,
+      graph.nodes.zipWithIndex.map { case (n, i) => n.name -> (0.0, i.toDouble) }.toMap)
+    for (q <- p.questions) {
+      assert(q.check(q.expected.mkString) == Correct())
+      if (q.expected.distinct != q.expected) {
+        assert(q.check(q.expected.distinct.mkString) != Correct())
+        assert(q.check("BCDE") != Correct())
+      }
+    }
+    import HeuristicSearchAlgorithm._
+    for (algorithm <- List(BreadthFirst, UniformCost, Greedy, AStar)) {
+      assert(HeuristicSearch.nextExpansions(graph, algorithm).mkString == "BCDD")
+      assert(HeuristicSearch.nextExpansions(graph, algorithm, 20).mkString == "BCDDEEF")
+      assert(p.questions.find(_.algorithm == algorithm).get.check("B, C, D, D") == Correct())
+    }
+    assert(HeuristicSearch.nextExpansions(graph, DepthFirst).mkString == "BDEF")
   }
 
   test("partial credit counts only the correct prefix and uses half-point awards") {
