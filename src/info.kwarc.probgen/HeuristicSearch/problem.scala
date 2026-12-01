@@ -34,7 +34,8 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
           // Full credit requires the complete answer, including stopping at the goal.
           val credited = math.min(prefix, expected.size - 1)
           val points = if (pts == 1) (credited / 2) * 0.5 else credited * 0.5
-          val hint = "Check the expansion order. Start after A, break ties alphabetically, and include repeated expansions through different paths."
+          val hint = s"Your answer starts with $prefix correct ${Scoring.plural(prefix, "node", "nodes")} out of ${expected.size}. " +
+            "Check the expansion order and answer length. Start after A, break ties alphabetically, and include repeated expansions through different paths."
           if (points > 0) PartiallyCorrect(points / pts, hint)
           else Incorrect(hint)
         }

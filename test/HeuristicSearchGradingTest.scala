@@ -88,12 +88,15 @@ class HeuristicSearchGradingTest extends AnyFunSuite {
       for (typed <- List(answer.mkString, answer.mkString(", "))) {
         val result = q.check(typed)
         assert(q.awardedPoints(result) == expectedPoints)
+        assert(result.messageHtml(q.pts).contains(
+          s"starts with $prefix correct ${Scoring.plural(prefix, "node", "nodes")} out of 4"))
         if (expectedPoints > 0) {
           assert(result.isInstanceOf[PartiallyCorrect])
           assert(result.messageHtml(q.pts).contains(Scoring.points(expectedPoints) + " of"))
         } else assert(result.isInstanceOf[Incorrect])
       }
       assert(q.check("BCDE") == Correct())
+      assert(q.check("BCDEA").messageHtml(q.pts).contains("starts with 4 correct nodes out of 4"))
       assert(q.awardedPoints(q.check("BCDEA")) == (if (q.pts == 1) 0.5 else 1.5))
       assert(q.check("BZDE").isInstanceOf[MalformedInput])
     }
