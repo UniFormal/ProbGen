@@ -9,7 +9,9 @@ enum HeuristicSearchAlgorithm(val title: String, val points: Int) {
 }
 
 object HeuristicSearch {
-  /** Lecture tree search, recording at most count first-time visits after the root.
+  /** This is the lecture's treesearch algorithm: nodes are expanded multiple times
+    * when reached through different paths.
+    * Record at most count first-time visits after the root.
     * Repeated states are still expanded, but appear only once in the answer.
     */
   def nextExpansions(
