@@ -6,7 +6,7 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
   def intro() = SSnippet(List(
     x"Each node shows its name and heuristic value. Each directed edge is labeled with its cost.",
     SHeuristicSearchGraph(graph, positions),
-    x"Assume you have already expanded the root node A. The goal is node ${graph.nodes.map(_.name).max}. For the search-algorithm questions, list up to the next 4 nodes expanded by the respective algorithm. Stop when the goal is reached and list each state only once in your answer. If there is a tie, break it using alphabetical order."
+    x"Assume you have already expanded the root node A. For each search algorithm, list up to the next 4 expanded nodes, stopping at and including the goal node ${graph.nodes.map(_.name).max} if it is selected from the fringe. Include each state only on its first visit, even if it is expanded again, as permitted by the lecture algorithm. Stop if the goal is reached and list it as the last node. Break ties alphabetically."
   ), "\n")
 
   class ExpansionQuestion(val algorithm: HeuristicSearchAlgorithm)
