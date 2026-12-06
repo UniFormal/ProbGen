@@ -6,20 +6,34 @@ import org.scalajs.dom.html
 import scala.scalajs.js
 import scala.scalajs.js.annotation.JSExportTopLevel
 
-/** the problems on one sheet, as factories so that each can be regenerated on its own */
+/** one problem generator of the page
+  *
+  * @param slug    stable name used in links, e.g. index.html?problem=heuristic-search
+  * @param courses the courses whose page shows it, e.g. index.html?course=smai
+  * @param make    a factory, so that each problem can be regenerated on its own
+  */
+case class ProblemEntry(slug: String, title: String, courses: List[String], make: () => Problem[?])
+
 object Problems {
-  val registry: List[(String, () => Problem[?])] = List(
-    "Mathematical Notation" -> (() => NotationProblemGenerator.make()),
-    "Search Problems"     -> (() => SearchProblemGenerator.make()),
-    "Adversarial Search"  -> (() => MinimaxProblemGenerator.make()),
-    "Heuristic Search"    -> (() => HeuristicSearchProblemGenerator.make()),
-    "Propositional Logic" -> (() => LogicProblemGenerator.make()),
-   // "First-Order Logic"   -> (() => FOLProblemGenerator.make()),
-    "Constraint Satisfaction" -> (() => CSPGenerator.make()),
-    "Abstract Probability"  -> (() => AbstractProbabilityProblemGenerator.make()),
-    //"Concrete Probability"  -> (() => ConcreteProbabilityProblemGenerator.make()),
-    "MDP"                 -> (() => MDPGenerator.make())
+  val registry: List[ProblemEntry] = List(
+    ProblemEntry("notation", "Mathematical Notation", List("ai1", "smai"), () => NotationProblemGenerator.make()),
+    ProblemEntry("search", "Search Problems", List("ai1"), () => SearchProblemGenerator.make()),
+    ProblemEntry("adversarial-search", "Adversarial Search", List("ai1"), () => MinimaxProblemGenerator.make()),
+    ProblemEntry("heuristic-search", "Heuristic Search", List("ai1"), () => HeuristicSearchProblemGenerator.make()),
+    ProblemEntry("propositional-logic", "Propositional Logic", List("ai1"), () => LogicProblemGenerator.make()),
+    // ProblemEntry("first-order-logic", "First-Order Logic", List("ai1", "smai"), () => FOLProblemGenerator.make()),
+    ProblemEntry("csp", "Constraint Satisfaction", List("ai1"), () => CSPGenerator.make()),
+    ProblemEntry("abstract-probability", "Abstract Probability", List("ai1"), () => AbstractProbabilityProblemGenerator.make()),
+    // ProblemEntry("concrete-probability", "Concrete Probability", List("ai1"), () => ConcreteProbabilityProblemGenerator.make()),
+    ProblemEntry("mdp", "MDP", List("ai1"), () => MDPGenerator.make())
   )
+
+  /** the courses with their own page, by id; the first is the default */
+  val courses: List[(String, String)] = List("ai1" -> "AI 1", "smai" -> "SMAI")
+
+  def defaultCourse: String = courses.head._1
+
+  def forCourse(course: String): List[ProblemEntry] = registry.filter(_.courses.contains(course))
 }
 
 object TeXExport {

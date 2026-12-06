@@ -6,12 +6,18 @@ import org.scalajs.dom.document
 import org.scalajs.dom.html
 
 // for exporting scala functions to Javascript
+import scala.scalajs.js
 import scala.scalajs.js.annotation.JSExportTopLevel
 
 object main {
 
-  private case class Slot(title: String, problem: Option[Problem[?]],
-                          subs: List[Problem[?]#Subproblem], fragment: SFragment)
+  private case class Slot(entry: ProblemEntry, problem: Option[Problem[?]],
+                          subs: List[Problem[?]#Subproblem], fragment: SFragment) {
+    def title: String = entry.title
+  }
+
+  /** the course whose problems are shown, from index.html?course=... */
+  private var course: String = Problems.defaultCourse
 
   private var slots: Vector[Slot] = Vector.empty
 
@@ -28,12 +34,32 @@ object main {
   def currentSheet: Option[SDocument] =
     if (slots.isEmpty) None else Some(SDocument(slots.map(_.fragment).toList))
 
-  /** gets called when index.html is opened */
-  def main(args: Array[String]): Unit = generateAndRender()
+  /** gets called when index.html is opened, e.g. as index.html?course=smai&problem=notation */
+  def main(args: Array[String]): Unit = {
+    course = urlParam("course").filter(c => Problems.courses.exists(_._1 == c)).getOrElse(Problems.defaultCourse)
+    generateAndRender(urlParam("problem"))
+  }
 
-  def generateAndRender(): Unit = {
+  /** the value of a parameter in the page's address, e.g. Some("smai") for "course" in index.html?course=smai */
+  private def urlParam(name: String): Option[String] =
+    dom.window.location.search.stripPrefix("?").split("&").iterator
+      .map(_.split("=", 2))
+      .collect { case Array(k, v) if k == name => js.URIUtils.decodeURIComponent(v) }
+      .nextOption()
+
+  /** puts the shown problem into the page's address, so that it can be bookmarked or linked to */
+  private def updateUrl(): Unit = {
+    val params = (if (course == Problems.defaultCourse) Nil else List(s"course=$course")) :+
+      s"problem=${slots(current).entry.slug}"
+    try dom.window.history.replaceState(null, "", "?" + params.mkString("&"))
+    catch { case _: Throwable => } // some browsers refuse this for pages opened from a file
+  }
+
+  /** @param start the slug of the problem to show first; the first problem if unknown */
+  def generateAndRender(start: Option[String] = None): Unit = {
+    val entries = Problems.forCourse(course)
     slots = Vector.empty
-    current = 0
+    current = start.map(s => entries.indexWhere(_.slug == s)).filter(_ >= 0).getOrElse(0)
     results.clear()
     selfChecks.clear()
     val container = document.getElementById("container").asInstanceOf[html.Element]
@@ -43,7 +69,7 @@ object main {
     dom.window.requestAnimationFrame { _ =>
       dom.window.setTimeout(() => {
         try {
-          slots = Problems.registry.map { case (title, make) => buildSlot(title, make) }.toVector
+          slots = entries.map(buildSlot).toVector
           container.innerHTML = slots.zipWithIndex.map { case (s, i) => renderCard(s, i) }.mkString
           renderSidebar()
           TeXExport.refreshIfOpen()
@@ -57,16 +83,16 @@ object main {
   }
 
   /** generates one problem and chooses its questions; errors stay inside the card */
-  private def buildSlot(title: String, make: () => Problem[?]): Slot =
+  private def buildSlot(entry: ProblemEntry): Slot =
     try {
-      val p = make()
+      val p = entry.make()
       val subs = p.chooseSubproblems()
-      Slot(title, Some(p), subs, SFragment(title, List(p.toSTeX(subs))))
+      Slot(entry, Some(p), subs, SFragment(entry.title, List(p.toSTeX(subs))))
     } catch {
       case e: Throwable =>
         e.printStackTrace()
         val msg = SText(s"<pre class='gen-error'>${Html.esc(e.toString)}</pre>")
-        Slot(title, None, Nil, SFragment(title, List(SProblem(msg, Nil))))
+        Slot(entry, None, Nil, SFragment(entry.title, List(SProblem(msg, Nil))))
     }
 
   private def renderCard(s: Slot, i: Int): String = {
@@ -103,6 +129,7 @@ object main {
       if (card != null) card.classList.toggle("active", j == i)
     }
     renderSidebar()
+    updateUrl()
     dom.window.scrollTo(0, 0)
   }
 
@@ -110,8 +137,7 @@ object main {
   def regenerateProblem(i: Int): Unit = {
     if (!slots.isDefinedAt(i)) return
     slots(i).subs.foreach { s => results.remove(s.uid); selfChecks.remove(s.uid) }
-    val (title, make) = Problems.registry(i)
-    slots = slots.updated(i, buildSlot(title, make))
+    slots = slots.updated(i, buildSlot(slots(i).entry))
     replaceElement(s"card-$i", renderCard(slots(i), i))
     renderScores()
     TeXExport.refreshIfOpen()
@@ -143,6 +169,8 @@ object main {
     }
   }
 
+  private def courseTitle: String = Problems.courses.find(_._1 == course).map(_._2).getOrElse(course)
+
   /** draws the sidebar from `slots`, `results` and `current`; called after every change */
   private def renderSidebar(): Unit = {
     val sidebar = document.getElementById("sidebar").asInstanceOf[html.Element]
@@ -162,7 +190,7 @@ object main {
     val pct = if (max == 0) 0 else Math.round(100 * got / max)
     sidebar.innerHTML =
       s"""<div class="sb-total">
-            <div class="sb-total-label">Your score</div>
+            <div class="sb-total-label">${Html.esc(courseTitle)} &middot; Your score</div>
             <div class="sb-total-value"><b>${Scoring.points(got)}</b> / $max pts</div>
             <div class="sb-bar"><div style="width:$pct%"></div></div>
           </div>
