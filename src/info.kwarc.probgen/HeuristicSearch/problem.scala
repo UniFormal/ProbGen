@@ -4,9 +4,9 @@ import SText._
 
 case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[String, (Double, Double)]) extends Problem[HeuristicSearchProblem] {
   def intro() = SSnippet(List(
-    x"Each node shows its name and heuristic value. Each directed edge is labeled with its cost.",
+    x"Each node shows its name and ${Words.heuristic} value. Each directed edge is labeled with its cost.",
     SHeuristicSearchGraph(graph, positions),
-    x"Assume you have already expanded the root node A. For each search algorithm, list up to the next 4 expanded nodes, stopping at and including the goal node ${graph.nodes.map(_.name).max} if it is selected from the fringe. Include each state only on its first visit, even if it is expanded again, as permitted by the lecture algorithm. Stop if the goal is reached and list it as the last node. Break ties alphabetically."
+    x"Assume you have already ${Words.expanded} the root node A. For each ${Words.searchAlgorithm}, list up to the next 4 expanded nodes, stopping at and including the goal node ${graph.nodes.map(_.name).max} if it is selected from the ${Words.fringe}. Include each state only on its first visit, even if it is expanded again, as permitted by the lecture algorithm. Stop if the goal is reached and list it as the last node. Break ties alphabetically."
   ), "\n")
 
   class ExpansionQuestion(val algorithm: HeuristicSearchAlgorithm)
@@ -80,7 +80,7 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
   object admissibleRange extends NodeQuestion("admissible-range") {
     override def answerHint = "a range, e.g. 0-3 or 5-infinity"
     def question() =
-      x"What nonnegative values of h(${node}) keep h admissible?"
+      x"What nonnegative values of h(${node}) keep h ${Words.admissible}?"
     def solution() = SText("0-" + minimum.map(_.toString).getOrElse("infinity"))
 
     override def grader: Option[Grader] = Some { input =>
@@ -99,7 +99,7 @@ case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[St
   object consistency extends Subproblem("consistency", 2, 2) {
     override def answerHint = "yes, or a counterexample edge, e.g. no, B->C"
     def question() =
-      x"Is the heuristic consistent? Answer yes if it is and give a counter example if it is not."
+      x"Is the ${Words.heuristic} ${Words.consistent}? Answer yes if it is and give a counter example if it is not."
     def solution() =
       if (graph.inconsistentEdges.isEmpty) x"yes"
       else SText("No. Valid counterexamples include " +

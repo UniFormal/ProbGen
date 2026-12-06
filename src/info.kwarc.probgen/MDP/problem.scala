@@ -41,13 +41,13 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
   }
 
   def intro(): SText = {
-    val methodText = if (isPolIter) "policy iteration" else "value iteration"
+    val methodText = if (isPolIter) Words.policyIteration else Words.valueIteration
     
     SSnippet(List(
-      x"Consider the following agent in a stochastic environment.",
+      x"Consider the following agent in a ${Words.stochastic} environment.",
       mdp.description(),
       x"The agent starts at ${mdp.initial}. Its goal is to reach ${mdp.goal}.",
-      x"We use a reward of ${mdp.goalReward} for the goal and ${mdp.nongoalReward} otherwise, and a discount factor of ${"\\gamma" === mdp.gamma}.",
+      x"We use a ${Words.reward} of ${mdp.goalReward} for the goal and ${mdp.nongoalReward} otherwise, and a ${Words.discountFactor} of ${"\\gamma" === mdp.gamma}.",
       x"We analyze this using $methodText."
     ), "\n")
   }
@@ -94,7 +94,7 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
       AnswerClass(1, "U^π(s) is the reward R(s) plus the discounted (γ ·) utility of what follows."),
       AnswerClass(1, "What follows is the expected utility Σ_{s'} P(s'|s,π(s)) · U^π(s') for the action π(s) the policy chooses (no maximum over actions).")),
       "Equivalent notation is fine, e.g. T(s,π(s),s') for P(s'|s,π(s))."))
-    def question() = x"State the Bellman Expectation Equation for a fixed policy ${Var("\\pi")}, i.e., for ${U("\\pi","s")}."
+    def question() = x"State the Bellman Expectation Equation for a fixed ${Words.policy} ${Var("\\pi")}, i.e., for ${U("\\pi","s")}."
     def solution() = SMath(U("\\pi", "s") ===
        R("s") + "\\gamma" * Sum("s'", "S")(
          Prob(List("s'"), List("s", "\\pi"("s"))) * U("\\pi","s'")
@@ -111,7 +111,7 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
     }
     override def answerHint = "a number, e.g. 3.5"
     override def grader = Some(NumberGrader(mdp.reward(s)))
-    def question() = x"Assume current utilities ${U("s") === 0} for all states. Perform one value iteration step to calculate ${U(!s)}."
+    def question() = x"Assume current utilities ${U("s") === 0} for all states. Perform one ${Words.valueIteration} step to calculate ${U(!s)}."
     def solution() = {
       val res = round(mdp.reward(s))
       x"With ${U===0}, future rewards are ${0}. Thus: ${U("s") === R("s") === res}"
@@ -131,7 +131,7 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
 
     def question() = {
       val a = mdp.actionName(mdp.actions.head)
-      x"Consider policy ${Var("\\pi")} where ${"\\pi"("s") === DString(a)}. Starting with ${"V"("s") === 0}, perform one step of policy evaluation to calculate ${"V"(!s)}."
+      x"Consider policy ${Var("\\pi")} where ${"\\pi"("s") === DString(a)}. Starting with ${"V"("s") === 0}, perform one step of ${Words.policyEvaluation} to calculate ${"V"(!s)}."
     }
     def solution() = {
       val res = round(mdp.reward(s))
@@ -150,7 +150,7 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
       AnswerClass(1, "Choose the action with the largest expected utility: π(s) = argmax over actions a."),
       AnswerClass(1, "Do this for every state s (the policy chooses one action per state).")))
 
-    def question() = x"Suppose we solved the utilities as ${U("s")} for every state ${Var("s")}. How do we derive the optimal policy?"
+    def question() = x"Suppose we solved the utilities as ${U("s")} for every state ${Var("s")}. How do we derive the optimal ${Words.policy}?"
     def solution() = {
       x"For every state, calculate the expected utility of each action and pick the best action: ${"\\pi"("s") === BigArgMax("a","A")(Sum("s'","S")(Prob(Seq("s'"),Seq("s", "a")) * U("s'")))}."
     }
@@ -204,7 +204,7 @@ case class MDPProblem(mdp: MDP,isPolIter: Boolean) extends Problem[MDPProblem] {
       newBelief(sA, sB, a).map { case (s, p) => (FunApply(Var("b'"), term(s)): Expr) -> DDouble(p) },
       omitZeros = true, label = cellArgument))
 
-    def question() = x"Now assume we use the corresponding POMDP with current belief state ${"b"(!sA) === 0.5}, ${"b"(!sB) === 0.5} and apply action ${"a" === Var(mdp.actionName(a))}." +
+    def question() = x"Now assume we use the corresponding ${Words.pomdp} with current ${Words.beliefState} ${"b"(!sA) === 0.5}, ${"b"(!sB) === 0.5} and apply action ${"a" === Var(mdp.actionName(a))}." +
       x" Calculate the new belief state."
 
     def solution() =

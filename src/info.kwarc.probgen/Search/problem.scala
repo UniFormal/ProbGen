@@ -63,7 +63,7 @@ case class ExpressionBasedDeterministicSearchProblem(
       x"${Var("s")} is marked by ${Var("!")} below"
     )}
     val part1 = SText(
-      x"Consider the following search problem:\n",
+      x"Consider the following ${Words.searchProblem}:\n",
       SItemize(
         x"set ${Var("S")} of states: ${FinSet(states.map(stateName)*)}",
         x"set ${Var("A")} of actions: ${FinSet(actions.map(actionName)*)}",
@@ -97,7 +97,7 @@ case class ExpressionBasedDeterministicSearchProblem(
     override def answerHint = "in words"
     override def rubric = Some(AnswerRubric.of(
       AnswerClass(1, "Says that there is exactly one initial state (the set of initial states has size 1).")))
-    def question() = x"This search problem is fully observable. How can we tell?"
+    def question() = x"This ${Words.searchProblem} is ${Words.fullyObservable}. How can we tell?"
     def solution() = x"The set of initial states has size ${1}."
   }
 
@@ -105,7 +105,7 @@ case class ExpressionBasedDeterministicSearchProblem(
     override def answerHint = "in words"
     override def rubric = Some(AnswerRubric.of(
       AnswerClass(1, "Says that every transition T(s, a) gives at most one next state.")))
-    def question() = x"This search problem is deterministic. How can we tell?"
+    def question() = x"This ${Words.searchProblem} is ${Words.deterministic}. How can we tell?"
     def solution() = x"The transition model always returns a set containing at most one element."
   }
 
@@ -123,7 +123,7 @@ case class ExpressionBasedDeterministicSearchProblem(
       },
       { case (s, a) => trans(s, a).isEmpty },
       "That action is applicable in that state: the transition model gives a next state."))
-    def question() = x"Give an example of a state ${Var("s")} and an action ${Var("a")} such that ${Var("a")} is not applicable in ${Var("s")}."
+    def question() = x"Give an example of a state ${Var("s")} and an action ${Var("a")} such that ${Var("a")} is not ${Words.applicable} in ${Var("s")}."
     def solution() = x"The correct answers ${Tuple(Var("s"), Var("a"))} are ${inapplicableActions.map(sa => (stateName(sa._1), actionName(sa._2)))}"
   }
 
@@ -132,7 +132,7 @@ case class ExpressionBasedDeterministicSearchProblem(
     override def answerHint = "in words"
     override def rubric = Some(AnswerRubric.of(
       AnswerClass(1, "Says that T(s, a) is never empty: every action leads to a next state in every state.")))
-    def question() = x"In this search problem, every action is applicable in every state. How can we tell?"
+    def question() = x"In this ${Words.searchProblem}, every action is ${Words.applicable} in every state. How can we tell?"
     def solution() = x"The transition model never returns the empty set."
   }
 
@@ -157,7 +157,7 @@ case class ExpressionBasedDeterministicSearchProblem(
     override def applicable() = solutions.head.length <= 6
     override def answerHint = s"a sequence of actions, e.g. ${showActions(actions.take(2))}"
 
-    def question() = x"Give a solution"
+    def question() = x"Give a ${Words.searchSolution}."
 
     def solution() = x"The solutions include ${SItemize(namedSolutions.take(5).map(p => ~p.toExpr)*)}."
 
@@ -180,10 +180,10 @@ case class ExpressionBasedDeterministicSearchProblem(
     })
     def question() = {
       val n      = solutions.length
-      x"Give all $n solutions whose length is at most $maxSearchDepth."
+      x"Give all $n ${Words.searchSolution.s} whose length is at most $maxSearchDepth."
     }
     def solution() = x"The solution(s) is/are ${SItemize(namedSolutions.map(formatPath)*)}."
   }
 
   GroupConstraint(1, 1, giveSolution, giveAllSolutions)
-}
+}

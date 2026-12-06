@@ -16,7 +16,7 @@ case class AbstractProbabilityProblem(setting: BasicProbability) extends Problem
     val cellHead = ~ Prob(setting.varNames.zip(varsLower).map({case (rv,v) => rv === v}), Nil)
     val cells = Range(0,setting.numEvents).flatMap(i => Range(0,setting.numVars).map(j => (i,j, ~ DInt(setting.events(i)(j)))))
     SSnippet(List(
-      x"Consider the following joint probability distribution of random variables ${setting.varNames}.",
+      x"Consider the following ${Words.jointDistribution} of ${Words.randomVariable.s} ${setting.varNames}.",
       SCenter(Seq(STabular(cellHead, varsLower.map(v => ~v), setting.eventNames.map(n => ~n), cells.toList)))
     ))
   }

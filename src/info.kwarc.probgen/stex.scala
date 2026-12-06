@@ -40,7 +40,10 @@ case class SFragment(title: String, body: List[SProblem]) extends SEnvironment("
 }
 
 case class SProblem(intro: STeXSyntax, subproblems: List[SSubproblem]) extends SEnvironment("sproblem", 2) {
-  def body = intro :: subproblems
+  def body = {
+    val uses = (intro :: subproblems).flatMap(DefinedWord.in).map(_.usemodule).distinct
+    uses.map(SPlainText(_)) ::: intro :: subproblems
+  }
   override def toHTML: String =
     s"""<div class="problem-block"><div class="problem-intro">${intro.toHTML}</div>${subproblems.map(_.toHTML).mkString("")}</div>"""
 }

@@ -32,14 +32,14 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
 
   object ConvertToCNF extends Subproblem("cnf", 2, 3) {
     override def answerHint = "e.g. (p or not q) and r"
-    def question() = x"Convert $formula to Conjunctive Normal Form (CNF)."
+    def question() = x"Convert $formula to ${Words.cnf} (CNF)."
     def solution() = x"${PropLogic.toCNF(formula)}"
     override def grader = Some(normalFormGrader(PropLogic.isCNF, "CNF"))
   }
 
   object ConvertToDNF extends Subproblem("dnf", 2, 3) {
     override def answerHint = "e.g. (p and not q) or r"
-    def question() = x"Convert $formula to Disjunctive Normal Form (DNF)."
+    def question() = x"Convert $formula to ${Words.dnf} (DNF)."
     def solution() = x"${PropLogic.toDNF(formula)}"
     override def grader = Some(normalFormGrader(PropLogic.isDNF, "DNF"))
   }
@@ -55,7 +55,7 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
   // and from each other), so seeing one doesn't spoil the others.
   abstract class AssignmentSubproblem(id: String, satisfying: Boolean) extends Subproblem(id, 2, 4) {
     override def answerHint = "e.g. p=true, q=false; p=false, q=true (or: none)"
-    private val kind = if satisfying then "satisfying" else "falsifying"
+    private val kind = if satisfying then Words.satisfying else Words.falsifying
     var ownFormula: Expr = null
     private def ownVars = ownFormula.fvsD.sorted
     override def init() = {
@@ -67,7 +67,7 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
     }
 
     def question() =
-      x"List all $kind assignments of $ownFormula - every assignment that makes it" +
+      x"List all $kind ${Words.assignment.s} of $ownFormula - every assignment that makes it" +
         x" ${if satisfying then "true" else "false"}." +
         x" Write each as e.g. '${Context(ownVars.toList.map(v => (v, DBool(true)))).toString}', separate" +
         x" several with ';', and write 'none' if there are none."
@@ -92,7 +92,7 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
       ownFormula = PropFormulaGenerator.generate(vars = vars, minDepth = 2, maxDepth = 4, minVars = 2)
       valid = PropLogic.isValid(ownFormula)
 
-    def question() = x"Is $ownFormula valid (true under every assignment)? Answer yes or no."
+    def question() = x"Is $ownFormula ${Words.valid} (true under every assignment)? Answer yes or no."
     def solution() = x"${if valid then "yes" else "no"}"
 
     override def grader = Some(YesNoGrader(valid,
@@ -118,7 +118,7 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
           fixes = PropLogic.oneConnectiveSwaps(ownFormula).filter(PropLogic.isValid).distinct
 
     def question() =
-      x"The formula $ownFormula is not valid, but changing exactly one connective" +
+      x"The formula $ownFormula is not ${Words.valid}, but changing exactly one connective" +
         x" (and/or/implies) turns it into a valid formula. Give one such valid formula."
 
     def solution(): SText = fixes match
@@ -149,7 +149,7 @@ case class PropLogicProblem(formula: Expr) extends Problem[PropLogicProblem] {
       equivalent = PropLogic.isEquivalent(formula, other)
 
     def question() =
-      x"Are the formulas $formula and $other logically equivalent? Answer yes or no."
+      x"Are the formulas $formula and $other logically ${Words.equivalent}? Answer yes or no."
     def solution() = x"${if equivalent then "yes" else "no"}"
 
     override def grader = Some(YesNoGrader(equivalent,

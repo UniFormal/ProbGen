@@ -24,7 +24,7 @@ case class MinimaxProblem(tree: MinimaxTree, hiddenLeaf: Option[String])
       List(
         // both sentences in one interpolation: SSnippet does not put a space
         // between two nested snippets
-        x"Consider the following minimax game tree for the maximizing player's turn. The values at the leaves are the static evaluation function values of those states$missing.",
+        x"Consider the following ${Words.minimax} game tree for the maximizing player's turn. The values at the leaves are the static ${Words.evaluationFunction} values of those states$missing.",
         SGameTree(tree.root, hiddenLeaf.toSet)
       ),
       "\n"
@@ -131,7 +131,7 @@ case class MinimaxProblem(tree: MinimaxTree, hiddenLeaf: Option[String])
   object labelRoot extends Subproblem("minimax", 2, 3) {
     override def answerHint = "a number, e.g. 5"
     def question() =
-      assumption() + x"Label the node ${Var(rootName)} with its minimax value."
+      assumption() + x"Label the node ${Var(rootName)} with its ${Words.minimax} value."
     def solution() = x"${Equals(Var(rootName), DInt(tree.rootValue))}"
 
     override def checkSolution(input: String): CheckResult =

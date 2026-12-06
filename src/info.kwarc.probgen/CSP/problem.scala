@@ -13,11 +13,11 @@ case class CSPProblem(csp: CSP, assignedVar: String, assignedVal: Int) extends P
     val constraintsList = SItemize(csp.constraints.map(c => x"${c}")*)
 
     SSnippet(List(
-      x"Consider the following constraint network ${Tuple(Var("V"),Var("D"), Var("C"))}:",
+      x"Consider the following ${Words.constraintNetwork} ${Tuple(Var("V"),Var("D"), Var("C"))}:",
       SItemize(
         x"Variables ${Var("V") === FinSet(csp.variables.map(Var(_))*)}",
         x"Domains ${domainsText(csp.domains, csp.variables)}",
-        x"Constraints ${Var("C")}:"
+        x"${Words.constraint.cap.s} ${Var("C")}:"
       ),
       constraintsList
     ), "\n")
@@ -40,7 +40,7 @@ case class CSPProblem(csp: CSP, assignedVar: String, assignedVal: Int) extends P
   object giveSolutions extends Subproblem("solutions", 3, 4) {
     override def answerHint = "e.g. a=1, b=0, c=2, d=4; a=1, b=2, c=0, d=1"
     override def grader = Some(ContextSetGrader(csp.solve(), csp.variables.toSet))
-    def question() = x"Give all solutions."
+    def question() = x"Give all ${Words.cspSolution.s}."
     def solution() = {
       val sols = csp.solve()
       if (sols.isEmpty) {
@@ -94,7 +94,7 @@ case class CSPProblem(csp: CSP, assignedVar: String, assignedVal: Int) extends P
       x"${Var(v)} is arc-consistent relative to ${Var(w)}"
 
     def question() =
-      x"Check the boxes for pairs ${Tuple(Var("v"), Var("w"))} where ${Var("v")} is arc-consistent relative to ${Var("w")}.\n" +
+      x"Check the boxes for pairs ${Tuple(Var("v"), Var("w"))} where ${Var("v")} is ${Words.arcConsistent} relative to ${Var("w")}.\n" +
         SChoices(testPairs.map { case (v, w) => (choice(v, w), None) })
 
     def solution() =
@@ -111,7 +111,7 @@ case class CSPProblem(csp: CSP, assignedVar: String, assignedVal: Int) extends P
     }
     def question() = {
       x"Assume a CSP algorithm starts by assigning $assignedVal to ${Var(assignedVar)}." +
-      x" How do the domains of the remaining variables change after forward checking?"
+      x" How do the domains of the remaining variables change after ${Words.forwardChecking}?"
     }
 
     def solution() = {
