@@ -211,6 +211,16 @@
     ul, ol { padding-left: 22px; margin: 6px 0; }
     li { margin: 3px 0; }
 
+    /* ── Defined words and their definitions (hover.scala), colored as in ALeA ── */
+    .dw { color: dodgerblue; cursor: help; }
+    .dw:hover, .dw:focus { background: #eef4fc; outline: none; }
+    .dw-popup {
+      position: absolute; z-index: 1000; box-sizing: border-box;
+      width: max-content; max-width: min(560px, calc(100vw - 16px)); max-height: 60vh; overflow: auto;
+      padding: 12px 16px; background: white; color: #1a1a2e;
+      border: 1px solid #ccd3de; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
+    }
+
     /* ── Output panel (used by the .tex export) ─────────────── */
     #output-panel {
       background: white; border-radius: 12px; padding: 20px 24px;

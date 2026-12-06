@@ -16,7 +16,7 @@ case class DefinedWord(text: String, archive: String, module: String, symbol: St
 
   // qualified by the module so that equally named symbols (e.g. two kinds of "consistent") do not clash
   override def toString = s"\\sr{$name?$symbol}{$text}"
-  def toHTML = s"""<span class="dw" data-uri="${Html.esc(uri)}">${Html.esc(text)}</span>"""
+  def toHTML = s"""<span class="dw" data-uri="${Html.esc(uri)}" tabindex="0">${Html.esc(text)}</span>"""
 }
 
 object DefinedWord {
@@ -62,7 +62,7 @@ object Words {
   val assignment = w("smglom/logic", "mod?variable-assignment", "variable assignment", "assignment")
   val satisfying = w("smglom/logic", "mod?semprops", "satisfying")
   val falsifying = w("smglom/logic", "mod?semprops", "falsifying")
-  val valid = w("smglom/logic", "mod?satisfaction", "valid")
+  val valid = w("smglom/logic", "mod?smprops", "valid")
   val equivalent = w("smglom/logic", "mod?equivalent", "equivalent")
   val cnf = w("smglom/logic", "mod?normal-forms", "CNF", "Conjunctive Normal Form")
   val dnf = w("smglom/logic", "mod?normal-forms", "DNF", "Disjunctive Normal Form")
@@ -78,5 +78,5 @@ object Words {
   val beliefState = w(course, "rational-agents/slides?world-models", "belief state")
 
   val randomVariable = w("smglom/probability", "mod?random-variable", "random variable")
-  val jointDistribution = w(course, "probabilistic-reasoning/slides?probdist", "joint probability distribution")
+  val jointDistribution = w(course, "probabilistic-reasoning/slides?probdist", "full joint probability distribution", "joint probability distribution")
 }

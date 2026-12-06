@@ -38,6 +38,7 @@ object main {
   def main(args: Array[String]): Unit = {
     course = urlParam("course").filter(c => Problems.courses.exists(_._1 == c)).getOrElse(Problems.defaultCourse)
     generateAndRender(urlParam("problem"))
+    Hover.install()
   }
 
   /** the value of a parameter in the page's address, e.g. Some("smai") for "course" in index.html?course=smai */
