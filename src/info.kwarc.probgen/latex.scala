@@ -34,6 +34,15 @@ object Problems {
   def defaultCourse: String = courses.head._1
 
   def forCourse(course: String): List[ProblemEntry] = registry.filter(_.courses.contains(course))
+
+  val site = "https://uniformal.github.io/ProbGen/"
+
+  /** e.g. ?course=smai&problem=notation; the default course is left out */
+  def query(course: String, slug: String): String =
+    ((if (course == defaultCourse) Nil else List(s"course=$course")) :+ s"problem=$slug").mkString("?", "&", "")
+
+  /** the public page of a problem, put into its exported LaTeX as \generatedBy */
+  def link(course: String, slug: String): String = site + query(course, slug)
 }
 
 object TeXExport {

@@ -61,9 +61,31 @@ The `generator.scala` should instantiate an instance of your specific problem. T
 
 The `problem.scala` is what the user will see in the end. It contains the problem description, the questions and the expected answers. To show formulas etc. this project converts sTeX to HTML.
 
-After creating these files you can test everything by adding the problem in `main.scala`  in the function `generateAndRender` with
-```sb ++= renderProblem("Your Problem",      YourProblem.make())```
-and then test everything using your browser by opening the `index.html`
+After creating these files, add your problem to `Problems.registry` in `latex.scala`:
+```scala
+ProblemEntry("your-problem", "Your Problem", List("ai1"), () => YourProblemGenerator.make())
+```
+and then test everything using your browser by opening the `index.html`.
+The slug `your-problem` is the problem's link (`index.html?problem=your-problem`), so do not change it once the problem is online.
+
+
+## Links between ALeA and ProbGen
+
+Every problem has its own page, `https://uniformal.github.io/ProbGen/?problem=<slug>`; `?course=smai` shows the SMAI problems instead of the AI 1 problems.
+In the other direction, every exported problem ends with `\generatedBy{<that page>}` (defined in `stexlight.sty`).
+
+Sections of the AI 1 notes (archive `courses/FAU/AI/course`, files under `source/`) that could link to a generator page:
+
+| Generator page | AI 1 sections (file, id) |
+|---|---|
+| [`?problem=search`](https://uniformal.github.io/ProbGen/?problem=search) | Problem Solving (`search/sec/problem-solving`, `problem-solving`); Problem Types (`search/sec/problem-types`, `sec.searchprob-types.en`) |
+| [`?problem=heuristic-search`](https://uniformal.github.io/ProbGen/?problem=heuristic-search) | Uninformed Search Strategies (`search/sec/uninformed-search`, `uninformed-search`); Informed Search Strategies (`search/sec/informed-search`, `informed-search`); Heuristics and their Properties (`search/sec/heuristics`, `heuristics`); Greedy Search (`search/sec/greedy-search`, `greedy-search`); A-Star Search (`search/sec/a-star`, `a-star`) |
+| [`?problem=adversarial-search`](https://uniformal.github.io/ProbGen/?problem=adversarial-search) | Minimax Search (`game-play/sec/minimax`, `sec.minimax`); Evaluation Functions (`game-play/sec/evaluation-functions`, `sec.evaluation-functions`); Alpha-Beta Search (`game-play/sec/alphabeta`, `sec.alphabeta`) |
+| [`?problem=propositional-logic`](https://uniformal.github.io/ProbGen/?problem=propositional-logic) | Propositional Logic (Syntax/Semantics) (`logic/sec/proplog-formal`, `sec.proplog-formal.en`); Normal Forms (`logic/sec/normal-forms`, `sec:pl0-normal-forms`) |
+| [`?problem=csp`](https://uniformal.github.io/ProbGen/?problem=csp) | Constraint Networks: Formalizing Binary CSPs (`csp/sec/csnets`, `sec.csnets`); CSP as Search (`csp/sec/csp-search`, `sec.csp-search`); Arc Consistency (`csp/sec/csprop-arc-consistency`, `sec.arc-consistency`); Forward Checking (`csp/sec/csprop-fwdcheck`, `sec.csprob-fwcheck.en`) |
+| [`?problem=abstract-probability`](https://uniformal.github.io/ProbGen/?problem=abstract-probability) | Unconditional Probabilities (`probabilistic-reasoning/sec/prob-unconditional`, `sec.prob-unconditional`); Conditional Probabilities (`probabilistic-reasoning/sec/condprob2`, `sec.condprob`) |
+| [`?problem=mdp`](https://uniformal.github.io/ProbGen/?problem=mdp) | Sequential Decision Problems (`rational-decisions/sec/sequential-decision-problems`, `sec.sequential-decision-problems`); Value/Policy Iteration (`rational-decisions/sec/valpol-iteration`, `sec.valpol-iteration`); Partially Observable MDPs (`rational-decisions/sec/POMDP`, `sec.POMDP`) |
+| [`?problem=notation`](https://uniformal.github.io/ProbGen/?problem=notation) | Mathematical Language Recap (`prereq/sec/mathlang`, `mathlang`) |
 
 
 ## Scala

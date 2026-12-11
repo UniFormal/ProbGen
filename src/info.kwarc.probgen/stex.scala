@@ -39,10 +39,12 @@ case class SFragment(title: String, body: List[SProblem]) extends SEnvironment("
   override def toHTML: String = body.map(_.toHTML).mkString("\n")
 }
 
-case class SProblem(intro: STeXSyntax, subproblems: List[SSubproblem]) extends SEnvironment("sproblem", 2) {
+/** @param generatedBy the generator page this problem came from (only in TeX) */
+case class SProblem(intro: STeXSyntax, subproblems: List[SSubproblem], generatedBy: String = "") extends SEnvironment("sproblem", 2) {
   def body = {
     val uses = (intro :: subproblems).flatMap(DefinedWord.in).map(_.usemodule).distinct
-    uses.map(SPlainText(_)) ::: intro :: subproblems
+    val source = if (generatedBy.isEmpty) Nil else List(SPlainText(s"\\generatedBy{$generatedBy}"))
+    uses.map(SPlainText(_)) ::: intro :: subproblems ::: source
   }
   override def toHTML: String =
     s"""<div class="problem-block"><div class="problem-intro">${intro.toHTML}</div>${subproblems.map(_.toHTML).mkString("")}</div>"""

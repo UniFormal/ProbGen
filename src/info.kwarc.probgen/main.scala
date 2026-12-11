@@ -50,9 +50,7 @@ object main {
 
   /** puts the shown problem into the page's address, so that it can be bookmarked or linked to */
   private def updateUrl(): Unit = {
-    val params = (if (course == Problems.defaultCourse) Nil else List(s"course=$course")) :+
-      s"problem=${slots(current).entry.slug}"
-    try dom.window.history.replaceState(null, "", "?" + params.mkString("&"))
+    try dom.window.history.replaceState(null, "", Problems.query(course, slots(current).entry.slug))
     catch { case _: Throwable => } // some browsers refuse this for pages opened from a file
   }
 
@@ -88,7 +86,8 @@ object main {
     try {
       val p = entry.make()
       val subs = p.chooseSubproblems()
-      Slot(entry, Some(p), subs, SFragment(entry.title, List(p.toSTeX(subs))))
+      val sp = p.toSTeX(subs).copy(generatedBy = Problems.link(course, entry.slug))
+      Slot(entry, Some(p), subs, SFragment(entry.title, List(sp)))
     } catch {
       case e: Throwable =>
         e.printStackTrace()
