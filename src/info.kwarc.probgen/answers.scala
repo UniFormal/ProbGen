@@ -564,8 +564,8 @@ case class EquationsGrader(expected: List[(Expr, Expr)], tol: Double = 1e-3,
 // ---- booleans / choices ----------------------------------------------------
 
 /**
-  * A row of check boxes. Scoring is (right - wrong)/n floored at 0, because
-  * plain right/n would award 50% for ticking everything.
+  * A row of check boxes. Scoring is the share of true boxes ticked minus the share of
+  * false boxes ticked, floored at 0, so that ticking nothing and ticking everything both score 0.
   */
 case class BoolSeqGrader(expected: List[Boolean]) extends Grader {
   def grade(input: String): CheckResult = Grader.onParsed(AnswerParser.boolSeq(input)) { ans =>
@@ -574,11 +574,17 @@ case class BoolSeqGrader(expected: List[Boolean]) extends Grader {
     else {
       val right = ans.zip(expected).count { case (a, e) => a == e }
       val wrong = expected.length - right
-      val frac  = Math.max(0.0, (right - wrong).toDouble / expected.length.toDouble)
+      def share(of: Boolean) = {
+        val boxes = ans.zip(expected).filter(_._2 == of)
+        if (boxes.isEmpty) (if (of) 1.0 else 0.0) else boxes.count(_._1).toDouble / boxes.length
+      }
+      val frac = Math.max(0.0, share(true) - share(false))
       if (wrong == 0) Correct()
       else {
-        val hint = s"$right of ${expected.length} boxes correct." +
-          (if (frac <= 0.0) " Wrong ticks cancel out right ones, so this scores 0." else "")
+        val hint =
+          if (!ans.contains(true)) "You ticked no box, but some statements are true."
+          else s"$right of ${expected.length} boxes correct." +
+            (if (frac <= 0.0) " Ticking wrong boxes cancels out the right ones, so this scores 0." else "")
         if (frac <= 0.0) Incorrect(hint) else PartiallyCorrect(frac, hint)
       }
     }

@@ -145,4 +145,17 @@ class GraderTest extends AnyFunSuite {
     correct(g.grade("b'((0,1)) = 0.5"))
     correct(g.grade("b'(⟨0,1⟩) = 1/2"))
   }
+
+  test("check boxes: ticking nothing or everything scores 0") {
+    val g = BoolSeqGrader(List(false, true, false, false, false, false))
+    correct(g.grade("F,T,F,F,F,F"))
+    wrong(g.grade("F,F,F,F,F,F"))
+    wrong(g.grade("T,T,T,T,T,T"))
+    partly(g.grade("T,T,F,F,F,F"), 0.8)
+    val mostlyTrue = BoolSeqGrader(List(true, true, true, false))
+    wrong(mostlyTrue.grade("T,T,T,T"))
+    partly(mostlyTrue.grade("T,T,F,F"), 2.0 / 3)
+    correct(BoolSeqGrader(List(false, false)).grade("F,F"))
+    partly(BoolSeqGrader(List(false, false)).grade("T,F"), 0.5)
+  }
 }
