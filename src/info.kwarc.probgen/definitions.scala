@@ -77,6 +77,23 @@ object Words {
   val pomdp = w("smglom/probability", "mod?POMDP", "POMDP")
   val beliefState = w(course, "rational-agents/slides?world-models", "belief state")
 
+  val relation = w("smglom/sets", "mod?relation", "relation")
+  val reflexive = w("smglom/sets", "mod?reflexive", "reflexive")
+  val irreflexive = w("smglom/sets", "mod?reflexive", "irreflexive")
+  val symmetric = w("smglom/sets", "mod?symmetric", "symmetric")
+  val antisymmetric = w("smglom/sets", "mod?symmetric", "antisymmetric")
+  val transitive = w("smglom/sets", "mod?transitive", "transitive")
+  val equivalenceRelation = w("smglom/sets", "mod?equivalence-relation", "equivalence relation")
+  val partialOrder = w("smglom/sets", "mod?partial-order", "partial ordering", "partial order")
+  val equivalenceClass = w("smglom/sets", "mod?quotientset", "equivalence class", plural = "equivalence classes")
+  val quotientSet = w("smglom/sets", "mod?quotientset", "quotient set")
+  val composition = w("smglom/sets", "mod?relation-composition", "composition")
+  val converse = w("smglom/sets", "mod?converse-relation", "converse relation")
+  val function = w("smglom/sets", "mod?functions", "total function", "function")
+  val injective = w("smglom/sets", "mod?injective", "injective")
+  val surjective = w("smglom/sets", "mod?surjective", "surjective")
+  val bijective = w("smglom/sets", "mod?bijective", "bijective")
+
   val randomVariable = w("smglom/probability", "mod?random-variable", "random variable")
   val jointDistribution = w(course, "probabilistic-reasoning/slides?probdist", "full joint probability distribution", "joint probability distribution")
 }

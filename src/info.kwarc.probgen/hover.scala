@@ -12,7 +12,8 @@ import scala.scalajs.js.Thenable.Implicits.*
   * Words in a definition are defined words again, so popups can be nested; they form a stack.
   */
 object Hover {
-  private val api = "https://mathhub.info/content/fragment?uri="
+  private val fragmentApi = "https://mathhub.info/content/fragment?uri="
+  private val definitionsApi = "https://mathhub.info/content/los?problems=false&uri="
   private val timeoutMs = 8000
   private val openDelay = 250
   private val closeDelay = 400
@@ -27,13 +28,33 @@ object Hover {
   private def definition(uri: String): Future[Definition] = cache.getOrElseUpdate(uri, {
     val result = Promise[Definition]()
     dom.window.setTimeout(() => result.trySuccess(Failed), timeoutMs)
-    dom.fetch(api + js.URIUtils.encodeURIComponent(uri)).toFuture
-      .flatMap(r => r.text().toFuture.map(t => if (r.status == 200) parse(t) else if (r.status == 404) Missing else Failed))
+    english(uri).recover { case _ => uri }
+      .flatMap(get(fragmentApi, _))
+      .map(_.map(parse).getOrElse(Missing))
       .recover { case _ => Failed }
       .foreach(result.trySuccess)
     result.future.foreach(d => if (d == Failed) cache.remove(uri)) // try again on the next hover
     result.future
   })
+
+  /** the text of a 200 response, None for 404 */
+  private def get(api: String, uri: String): Future[Option[String]] =
+    dom.fetch(api + js.URIUtils.encodeURIComponent(uri)).toFuture.flatMap(r => r.text().toFuture.map { t =>
+      if (r.status == 200) Some(t) else if (r.status == 404) None else throw new Exception(s"status ${r.status}")
+    })
+
+  /** MathHub lists the definitions of a symbol in all languages, as [[uri, {type: "Definition"}], ...],
+    * and without this would return any of them; we take an English one, preferably from the symbol's archive
+    */
+  private def english(symbol: String): Future[String] = get(definitionsApi, symbol).map {
+    case Some(json) =>
+      val definitions = js.JSON.parse(json).asInstanceOf[js.Array[js.Array[js.Dynamic]]].toList
+        .collect { case lo if (lo(1).selectDynamic("type"): Any) == "Definition" => lo(0).asInstanceOf[String] }
+      val en = definitions.filter(d => (d + "&").contains("&l=en&"))
+      val archive = "?a=" + symbol.drop(symbol.indexOf("?a=") + 3).takeWhile(_ != '&') + "&"
+      en.find(_.contains(archive)).orElse(en.headOption).getOrElse(symbol)
+    case None => symbol
+  }
 
   /** the API returns [uri, [{Link: css}, ...], html] */
   private def parse(json: String): Definition = try {

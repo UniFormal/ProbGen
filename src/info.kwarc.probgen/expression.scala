@@ -391,6 +391,13 @@ object FunApply extends TOper("apply", null, 1) {
   }
 }
 
+/* relations; Compose(S, R) applies R first, as in smglom */
+object Compose extends TOper("compose", Infix("∘"), 0)
+object Converse extends TOper("convrel", null, -1, Some(1)) {
+  override def toHTML(args: Seq[Expr]) = s"<msup>${args.head.toHTML}<mrow><mo>−</mo><mn>1</mn></mrow></msup>"
+}
+object QuotientSet extends TOper("quotientset", Infix("/"), -1, Some(2))
+
 /* concrete big operators */
 
 object Sum extends BigOper("sum", "Σ")

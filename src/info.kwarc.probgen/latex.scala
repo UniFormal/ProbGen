@@ -17,6 +17,7 @@ case class ProblemEntry(slug: String, title: String, courses: List[String], make
 object Problems {
   val registry: List[ProblemEntry] = List(
     ProblemEntry("notation", "Mathematical Notation", List("ai1", "smai"), () => NotationProblemGenerator.make()),
+    ProblemEntry("relations", "Relations and Functions", List("smai"), () => RelationsProblemGenerator.make()),
     ProblemEntry("search", "Search Problems", List("ai1"), () => SearchProblemGenerator.make()),
     ProblemEntry("adversarial-search", "Adversarial Search", List("ai1"), () => MinimaxProblemGenerator.make()),
     ProblemEntry("heuristic-search", "Heuristic Search", List("ai1"), () => HeuristicSearchProblemGenerator.make()),

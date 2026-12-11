@@ -87,6 +87,13 @@ Sections of the AI 1 notes (archive `courses/FAU/AI/course`, files under `source
 | [`?problem=mdp`](https://uniformal.github.io/ProbGen/?problem=mdp) | Sequential Decision Problems (`rational-decisions/sec/sequential-decision-problems`, `sec.sequential-decision-problems`); Value/Policy Iteration (`rational-decisions/sec/valpol-iteration`, `sec.valpol-iteration`); Partially Observable MDPs (`rational-decisions/sec/POMDP`, `sec.POMDP`) |
 | [`?problem=notation`](https://uniformal.github.io/ProbGen/?problem=notation) | Mathematical Language Recap (`prereq/sec/mathlang`, `mathlang`) |
 
+Sections of the SMAI notes (archive `courses/FAU/SMAI/course`, which includes some sections of `courses/Jacobs/GenCS/course`):
+
+| Generator page | SMAI sections (file, id) |
+|---|---|
+| [`?course=smai&problem=notation`](https://uniformal.github.io/ProbGen/?course=smai&problem=notation) | Naive Set Theory (`math/sec/naive-sets`, `sec.naive-sets`) |
+| [`?course=smai&problem=relations`](https://uniformal.github.io/ProbGen/?course=smai&problem=relations) | Relations (GenCS `dmath/sec/relations`, `relations`); Functions as special Relations (`math/sec/functions`, `functions`) |
+
 
 ## Scala
 
