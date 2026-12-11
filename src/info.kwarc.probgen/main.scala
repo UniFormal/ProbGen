@@ -36,7 +36,9 @@ object main {
 
   /** gets called when index.html is opened, e.g. as index.html?course=smai&problem=notation */
   def main(args: Array[String]): Unit = {
-    course = urlParam("course").filter(c => Problems.courses.exists(_._1 == c)).getOrElse(Problems.defaultCourse)
+    course = urlParam("course").filter(c => Problems.courses.exists(_.id == c)).getOrElse(Problems.defaultCourse)
+    Option(document.querySelector("header h1")).foreach(_.textContent = s"🎓 Practice Problem Generator for ${courseInfo.heading}")
+    document.title = s"ProbGen — ${courseInfo.name} Practice Problems"
     generateAndRender(urlParam("problem"))
     Hover.install()
   }
@@ -169,7 +171,7 @@ object main {
     }
   }
 
-  private def courseTitle: String = Problems.courses.find(_._1 == course).map(_._2).getOrElse(course)
+  private def courseInfo: Course = Problems.courses.find(_.id == course).getOrElse(Problems.courses.head)
 
   /** draws the sidebar from `slots`, `results` and `current`; called after every change */
   private def renderSidebar(): Unit = {
@@ -190,7 +192,7 @@ object main {
     val pct = if (max == 0) 0 else Math.round(100 * got / max)
     sidebar.innerHTML =
       s"""<div class="sb-total">
-            <div class="sb-total-label">${Html.esc(courseTitle)} &middot; Your score</div>
+            <div class="sb-total-label">${Html.esc(courseInfo.name)} &middot; Your score</div>
             <div class="sb-total-value"><b>${Scoring.points(got)}</b> / $max pts</div>
             <div class="sb-bar"><div style="width:$pct%"></div></div>
           </div>
@@ -210,8 +212,13 @@ object main {
         showFeedback(fbEl, "error", "Problem not found — try reloading the page.")
       case Some(sub) =>
         // (see answers.scala) the result knows how to present itself, so adding a new kind of result never requires a change here [This is submoptimal, but it works for now]
-        val res = sub.check(inputEl.value)
-        inputEl.style.borderColor = res.borderColor
+        // check boxes are read as T/F in order, like a typed answer
+        val boxes = document.querySelectorAll(s"#sub-$id input.choice-input")
+        val answer =
+          if (boxes.length > 0) (0 until boxes.length).map(i => if (boxes(i).asInstanceOf[html.Input].checked) "T" else "F").mkString(",")
+          else inputEl.value
+        val res = sub.check(answer)
+        if (inputEl != null) inputEl.style.borderColor = res.borderColor
         showFeedback(fbEl, res.cssClass, res.messageHtml(sub.pts))
         // an unreadable answer is not an attempt
         if (!res.isInstanceOf[MalformedInput]) results(id) = res

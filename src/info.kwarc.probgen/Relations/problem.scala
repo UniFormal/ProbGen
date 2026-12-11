@@ -39,7 +39,6 @@ case class RelationsProblem() extends Problem[RelationsProblem] {
       List(Reflexive, Symmetric, Antisymmetric, Transitive).map(p => (x"${R} is ${is(p)}", p.holds(base, r))) ++ List(
         (x"${R} is an ${Words.equivalenceRelation}", RelProperty.isEquivalence(base, r)),
         (x"${R} is a ${Words.partialOrder}", RelProperty.isPartialOrder(base, r)))
-    override def answerHint = "T or F for each box, in order, e.g. T, F, F, T, F, F"
     override def grader = Some(BoolSeqGrader(boxes.map(_._2)))
     def question() =
       x"Let ${Equals(R, Relations.toExpr(r))} be a relation on ${A}. Check the boxes that are true.\n" +
@@ -187,7 +186,6 @@ case class RelationsProblem() extends Problem[RelationsProblem] {
     private def statement(p: RelProperty, op: RelOperation): SText =
       if (op.unary) x"If ${R} is ${is(p)}, then ${op.expr(A, R, S)} is ${is(p)}."
       else x"If ${R} and ${S} are ${is(p)}, then ${op.expr(A, R, S)} is ${is(p)}."
-    override def answerHint = "T or F for each box, in order, e.g. T, F, F, T"
     override def grader = Some(BoolSeqGrader(statements.map(truth)))
     def question() =
       x"Let ${A} be any set with at least two elements and ${R}, ${S} relations on ${A}. Which statements are always true?\n" +

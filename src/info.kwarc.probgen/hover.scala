@@ -78,7 +78,7 @@ object Hover {
       })
     document.addEventListener("click", (e: dom.MouseEvent) =>
       if (popupOf(e.target).isEmpty) closest(e.target, ".dw[data-uri]") match {
-        case Some(w) => show(0, w)
+        case Some(w) => e.preventDefault(); show(0, w) // e.g. does not tick the check box whose label the word is in
         case None => close(0)
       })
     document.addEventListener("focusin", (e: dom.FocusEvent) =>

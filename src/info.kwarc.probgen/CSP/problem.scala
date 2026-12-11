@@ -87,7 +87,6 @@ case class CSPProblem(csp: CSP, assignedVar: String, assignedVal: Int) extends P
       testPairs = Generator.chooseSome(allPairs, 4, 4, false)
     }
 
-    override def answerHint = "T or F for each box, in order, e.g. T, F, F, T"
     override def grader = Some(BoolSeqGrader(testPairs.map { case (v, w) => csp.isArcConsistent(v, w) }))
 
     private def choice(v: String, w: String): SText =

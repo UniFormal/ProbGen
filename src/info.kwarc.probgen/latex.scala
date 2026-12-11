@@ -14,6 +14,9 @@ import scala.scalajs.js.annotation.JSExportTopLevel
   */
 case class ProblemEntry(slug: String, title: String, courses: List[String], make: () => Problem[?])
 
+/** @param heading shown in the page header: "Practice Problem Generator for <heading>" */
+case class Course(id: String, name: String, heading: String)
+
 object Problems {
   val registry: List[ProblemEntry] = List(
     ProblemEntry("notation", "Mathematical Notation", List("ai1", "smai"), () => NotationProblemGenerator.make()),
@@ -22,17 +25,17 @@ object Problems {
     ProblemEntry("adversarial-search", "Adversarial Search", List("ai1"), () => MinimaxProblemGenerator.make()),
     ProblemEntry("heuristic-search", "Heuristic Search", List("ai1"), () => HeuristicSearchProblemGenerator.make()),
     ProblemEntry("propositional-logic", "Propositional Logic", List("ai1"), () => LogicProblemGenerator.make()),
-    // ProblemEntry("first-order-logic", "First-Order Logic", List("ai1", "smai"), () => FOLProblemGenerator.make()),
+    // ProblemEntry("first-order-logic", "First-Order Logic", List("ai1"), () => FOLProblemGenerator.make()),
     ProblemEntry("csp", "Constraint Satisfaction", List("ai1"), () => CSPGenerator.make()),
     ProblemEntry("abstract-probability", "Abstract Probability", List("ai1"), () => AbstractProbabilityProblemGenerator.make()),
     // ProblemEntry("concrete-probability", "Concrete Probability", List("ai1"), () => ConcreteProbabilityProblemGenerator.make()),
     ProblemEntry("mdp", "MDP", List("ai1"), () => MDPGenerator.make())
   )
 
-  /** the courses with their own page, by id; the first is the default */
-  val courses: List[(String, String)] = List("ai1" -> "AI 1", "smai" -> "SMAI")
+  /** the courses with their own page; the first is the default */
+  val courses: List[Course] = List(Course("ai1", "AI 1", "AI 1+2"), Course("smai", "SMAI", "SMAI"))
 
-  def defaultCourse: String = courses.head._1
+  def defaultCourse: String = courses.head.id
 
   def forCourse(course: String): List[ProblemEntry] = registry.filter(_.courses.contains(course))
 

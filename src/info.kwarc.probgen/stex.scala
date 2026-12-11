@@ -58,10 +58,14 @@ case class SSubproblem(pts: Int, question: SText, solution: SSolution, subId: St
   override def toHTML: String = {
     val id = if (subId.nonEmpty) subId else this.hashCode.abs.toString
     val placeholder = Html.esc(if (answerHint.nonEmpty) answerHint else "Enter your answer…")
-    s"""<div class="subproblem">
+    // a question with check boxes is answered by ticking them (see main.checkAnswer)
+    val input =
+      if (SChoices.open(question)) """<span class="answer-note">Tick the statements that are true.</span>"""
+      else s"""<input type="text" id="ans-$id" placeholder="$placeholder" autocomplete="off"/>"""
+    s"""<div class="subproblem" id="sub-$id">
       <div class="subproblem-question"><b>[$pts pts]</b> ${question.toHTML}</div>
       <div class="answer-row">
-        <input type="text" id="ans-$id" placeholder="$placeholder" autocomplete="off"/>
+        $input
         <button onclick="checkAnswer('$id')">Check</button>
       </div>
       <div class="feedback" id="fb-$id"></div>
@@ -94,14 +98,22 @@ case class SChoices(choices: Seq[(SText, Option[Boolean])]) extends SEnvironment
   def body = choices.map { case (t, c) => SChoice(t, c) }
   override def toHTML: String = "<ul class='choices'>" + body.map(_.toHTML).mkString("") + "</ul>"
 }
+object SChoices {
+  /** whether s contains choices to be ticked by the student */
+  def open(s: STeXSyntax): Boolean = s match {
+    case c: SChoices => c.choices.exists(_._2.isEmpty)
+    case t: SSnippet => t.body.exists(open)
+    case _ => false
+  }
+}
 case class SChoice(text: SText, correct: Option[Boolean]) extends STeXSyntax {
   override def toString = correct match {
     case None    => s"\\mcc{$text}"
     case Some(c) => s"\\mcc[${if (c) "T" else "F"}]{$text}"
   }
-  def toHTML: String = {
-    val box = if (correct.contains(true)) "☑" else "☐"
-    s"<li><span class='choice-box'>$box</span> ${text.toHTML}</li>"
+  def toHTML: String = correct match {
+    case None => s"<li><label><input type='checkbox' class='choice-input'> ${text.toHTML}</label></li>"
+    case Some(c) => s"<li><span class='choice-box'>${if (c) "☑" else "☐"}</span> ${text.toHTML}</li>"
   }
 }
 
