@@ -4,6 +4,7 @@ import SText.*
 
 /**
   * preconditions: FOL.wff(sig); FOL.wff(sig,form); FOL.wff(sig,term); FOL.wff(sig,mod)
+  * function names: wfs(sig), wff(sig, ctx, form), wft(sig, ctx, term), wfm(sig, mod)
   */
 case class FOLProblem(sig: FOLSignature, mod: FOLFiniteModel, form: Expr, term: Expr) extends Problem[FOLProblem] {
   def intro() = x"Consider the following signature of first-order logic: ..."
