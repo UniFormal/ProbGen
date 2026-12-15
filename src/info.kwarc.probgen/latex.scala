@@ -25,7 +25,7 @@ object Problems {
     ProblemEntry("adversarial-search", "Adversarial Search", List("ai1"), () => MinimaxProblemGenerator.make()),
     ProblemEntry("heuristic-search", "Heuristic Search", List("ai1"), () => HeuristicSearchProblemGenerator.make()),
     ProblemEntry("propositional-logic", "Propositional Logic", List("ai1"), () => LogicProblemGenerator.make()),
-    // ProblemEntry("first-order-logic", "First-Order Logic", List("ai1"), () => FOLProblemGenerator.make()),
+    ProblemEntry("first-order-logic", "First-Order Logic", List("ai1"), () => FOLGenerator.make()),
     ProblemEntry("csp", "Constraint Satisfaction", List("ai1"), () => CSPGenerator.make()),
     ProblemEntry("abstract-probability", "Abstract Probability", List("ai1"), () => AbstractProbabilityProblemGenerator.make()),
     // ProblemEntry("concrete-probability", "Concrete Probability", List("ai1"), () => ConcreteProbabilityProblemGenerator.make()),

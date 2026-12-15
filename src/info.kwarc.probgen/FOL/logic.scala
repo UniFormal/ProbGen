@@ -28,7 +28,7 @@ case class FOLFiniteModel(size: Int, intps: List[FOLSymIntp]) {
 }
 
 object FOL {
-  case class Illformed(msg: String) extends Exception
+  case class Illformed(msg: String) extends Exception(msg)
   type Ctx = List[String]
   def wfs(sig: FOLSignature): Unit = {
     val ns = sig.names
@@ -45,6 +45,9 @@ object FOL {
           if (sym.arity != args.length) throw Illformed(s"$n must take ${sym.arity} arguments")
           args.foreach {a => wft(sig,ctx,a)}
       }
+    case OperApply(AbstractPredSym(n), _) =>
+      throw Illformed(s"$n is a predicate symbol and cannot be used as an individual term")
+    case _ => throw Illformed("expected an individual variable or a function applied to individual terms")
   }
   def wff(sig: FOLSignature, ctx: Ctx, fm: Expr): Unit = fm match {
     case OperApply(Equals,Seq(l,r)) =>
@@ -65,6 +68,18 @@ object FOL {
           args.foreach {a => wft(sig,ctx,a)}
       }
     case QuantifiedForm(_,n,AbstractDomain,b) => wff(sig, n::ctx, b)
+    case OperApply(AbstractFunSym(n), _) =>
+      throw Illformed(s"$n is a function symbol; use it in a predicate or equality to form a formula")
+    case _ => throw Illformed("expected a predicate, equality, truth value, logical connective, or quantifier")
+  }
+
+  /** Signature symbols actually occurring in an expression; variables do not count. */
+  def usedSymbols(expr: Expr): Set[String] = expr match {
+    case OperApply(AbstractFunSym(name), args) => args.flatMap(usedSymbols).toSet + name
+    case OperApply(AbstractPredSym(name), args) => args.flatMap(usedSymbols).toSet + name
+    case OperApply(_, args) => args.flatMap(usedSymbols).toSet
+    case QuantifiedForm(_, _, _, body) => usedSymbols(body)
+    case _ => Set.empty
   }
 
   def generateIntAssignments(vars: List[String], mod: FOLFiniteModel): List[Context] = {

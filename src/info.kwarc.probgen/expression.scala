@@ -150,7 +150,13 @@ case class OperApply(op: Oper, args: Seq[Expr]) extends Expr {
       op.toString + args.mkString("(", ",", ")")
     }
   }
-  def toSTeX = SMacroApplication(op.stexname, args.map(a => SPlainText(a.toSTeX)), op.flexary).toString
+  def toSTeX = SMacroApplication(op.stexname, args.map { a =>
+    val rendered = a match {
+      case _: QuantifiedForm if op != Neg => s"\\left(${a.toSTeX}\\right)"
+      case _ => a.toSTeX
+    }
+    SPlainText(rendered)
+  }, op.flexary).toString
   def toHTML = op.toHTML(args)
   def fvs = args.flatMap(_.fvs)
 
@@ -175,9 +181,16 @@ case class BigApply(op: BigOper, bnds: List[String], conds: Seq[Expr], body: Exp
 
 /** typed quantification */
 case class QuantifiedForm(univ: Boolean, vr: String, dom: Domain, body: Expr) extends Expr {
-  def fvs = body.fvs.diff(List(vr))
-  def toHTML = ??? // TODO
-  def toSTeX = ??? // TODO
+  def fvs = body.fvs.filterNot(_ == vr)
+  def toHTML = {
+    require(dom == AbstractDomain, "Only abstract-domain quantifiers can currently be rendered")
+    s"<mrow><mo>${if (univ) "∀" else "∃"}</mo>${Name.html(vr)}<mo>.</mo>${body.toHTML}</mrow>"
+  }
+  def toSTeX = {
+    require(dom == AbstractDomain, "Only abstract-domain quantifiers can currently be rendered")
+    val quantifier = if (univ) "allcdot" else "excdot"
+    s"\\$quantifier{$vr}{${body.toSTeX}}"
+  }
 }
 
 
@@ -257,6 +270,7 @@ sealed abstract class Oper {
 
   private def argHTML(a: Expr, prefix: Boolean): String = {
     val needed = a match {
+      case _: QuantifiedForm => !prefix
       case o: OperApply =>
         val p = o.op.precedence
         p < precedence || (!prefix && p == precedence && !(o.op == this && Oper.associative(this)))
