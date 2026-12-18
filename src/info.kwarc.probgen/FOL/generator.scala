@@ -1,5 +1,7 @@
 package info.kwarc.probgen
 
+import scala.util.Random
+
 /** Small finite FOL instances. Interpretations use arithmetic, while formulas
   * and terms use only the generated signature's abstract symbols.
   *
@@ -39,9 +41,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     // At most two predicates leaves room to repeat one in a short formula.
     val functionCount = Generator.chooseInt(math.max(1, total - constantCount - 2), total - constantCount - 1)
     val predicateCount = total - constantCount - functionCount
-    def names(pool: List[String], count: Int) = {
-      Generator.chooseSome(pool, count, count, allowRep = false).sorted
-    }
+    def names(pool: List[String], count: Int): List[String] = Random.shuffle(pool).take(count).sorted
     val constants = names(List("a", "b", "c"), constantCount).map(n => FOLSym(n, 0, predicate = false))
     val functions = names(functionNames, functionCount).map(n => FOLSym(n, Generator.chooseInt(1, 2), predicate = false))
     val predicates = names(predicateNames, predicateCount).map(n => FOLSym(n, Generator.chooseInt(1, 2), predicate = true))
@@ -143,7 +143,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
   }
 
   private enum FormulaFamily {
-    case UnequalTerms, OppositePredicateValues, ReachTarget, QuantifiedPredicate
+    case UnequalTerms, OppositePredicateValues, ReachTarget
   }
 
   private def generateFamilyCandidate(available: FOLSignature, family: FormulaFamily): Expr = {
@@ -190,61 +190,33 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
         val distinctInput = Generator.choose(args)
         val reaches = Equals(AbstractFunSym(f.name)(args*), target)
         close(And(reaches, Neg(Equals(distinctInput, target))), universal = false)
-
-      case QuantifiedPredicate =>
-        val predicate = Generator.choose(predicateSymbols)
-        val args = List.fill[Expr](predicate.arity)(x)
-        val argument = if (predicate.arity > 1 && constantTerms.nonEmpty && Generator.chooseBoolean(0.5)) {
-          Generator.choose(constantTerms)
-        } else {
-          val f = Generator.choose(functionSymbols)
-          val otherArgs = List.fill(f.arity - 1)(Generator.choose(x :: constantTerms))
-          AbstractFunSym(f.name)((x :: otherArgs)*)
-        }
-        val atom = AbstractPredSym(predicate.name)(args.updated(Generator.chooseInt(0, predicate.arity - 1), argument)*)
-        val body = if (Generator.chooseBoolean(0.5)) atom else Neg(atom)
-        close(body, universal = Generator.chooseBoolean(0.5))
     }
   }
 
-  /** Exhaustive, not sampled: every singleton function is forced to return the
-    * sole element, and each predicate has exactly one Boolean table entry.
-    * The element's integer label is irrelevant to these abstract formulas.
-    */
-  private def singletonModels(sig: FOLSignature): List[FOLFiniteModel] = {
-    val predicates = sig.syms.filter(_.predicate)
-    (0 until (1 << predicates.size)).toList.map { mask =>
-      val intps = sig.syms.map { sym =>
-        val body = if (sym.predicate) DBool((mask & (1 << predicates.indexOf(sym))) != 0) else DInt(0)
-        FOLSymIntp(sym.name, List("x", "y").take(sym.arity), body)
-      }
-      FOLFiniteModel(1, intps)
-    }
-  }
+  private def interpretation(sym: FOLSym, body: Expr): FOLSymIntp =
+    FOLSymIntp(sym.name, List("x", "y").take(sym.arity), body)
 
   // Variant B: derive the signature for B1 and find example models for B2 and B3.
   private def generateConstructionProblem(available: FOLSignature): FOLProblem = {
     val family = Generator.choose(FormulaFamily.values.toList)
-    val useSingleton = family == FormulaFamily.QuantifiedPredicate
-    val (sig, model, formula, countermodel) = Iterator.continually {
+    val (sig, model, formula) = Iterator.continually {
       val formula = generateFamilyCandidate(available, family)
       val used = FOL.usedSymbols(formula)
       (FOLSignature(available.syms.filter(s => used.contains(s.name))), formula)
     }.flatMap { (signature, formula) =>
       def satisfies(model: FOLFiniteModel): Boolean = FOL.interpret(model, Context(), formula).asBool
-      val (satisfyingSingletons, falsifyingSingletons) = singletonModels(signature).partition(satisfies)
-      val model = if (useSingleton) satisfyingSingletons.headOption
-        else if (satisfyingSingletons.isEmpty) Iterator.fill(12)(generateModel(signature)).find(satisfies)
-        else None
-      for {
-        witness <- model
-        counterexample <- falsifyingSingletons.headOption
-      } yield (signature, witness, formula, counterexample)
+      Iterator.fill(12)(generateModel(signature)).find(satisfies)
+        .map(witness => (signature, witness, formula))
     }.next()
 
+    // On a singleton all terms agree and each predicate application has the same value.
+    val countermodel = FOLFiniteModel(1, sig.syms.map { sym =>
+      interpretation(sym, if (sym.predicate) DBool(false) else DInt(0))
+    })
     FOL.wff(sig, Nil, formula)
     FOL.wfm(sig, model)
     FOL.wfm(sig, countermodel)
+    require(!FOL.interpret(countermodel, Context(), formula).asBool, "B2 example must falsify the formula")
     FOLProblem(sig, model, formula, showModel = false, counterModel = Some(countermodel))
   }
 
@@ -264,39 +236,30 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     def forall(variable: Var, body: Expr): Expr = QuantifiedForm(true, variable.name, AbstractDomain, body)
     def exists(variable: Var, body: Expr): Expr = QuantifiedForm(false, variable.name, AbstractDomain, body)
 
-    val (sig, a, b) = family match {
+    val (definitions, a, b) = family match {
       case LocalWitnesses =>
         val body = p(x, y)
-        (FOLSignature(List(predicate)), forall(x, exists(y, body)), exists(y, forall(x, body)))
+        (List(predicate -> Equals(x, y)), forall(x, exists(y, body)), exists(y, forall(x, body)))
 
       case SelectedPartner =>
-        (FOLSignature(List(function, predicate)), forall(x, p(x, f(x))), forall(x, forall(y, p(x, y))))
+        val partner = DInt(0)
+        (List(function -> partner, predicate -> Equals(y, partner)),
+          forall(x, p(x, f(x))), forall(x, forall(y, p(x, y))))
 
       case UndoMove =>
         val undo = forall(x, Equals(f(f(x)), x))
         val identity = forall(x, Equals(f(x), x))
-        (FOLSignature(List(function)), undo, identity)
+        (List(function -> Minus(DInt(1), x)), undo, identity)
     }
 
+    val sig = FOLSignature(definitions.map(_._1))
+    val model = FOLFiniteModel(2, definitions.map((sym, body) => interpretation(sym, body)))
     FOL.wff(sig, Nil, a)
     FOL.wff(sig, Nil, b)
-    val candidates = if (family == SelectedPartner) Iterator.single(generateSelectedPartnerModel(sig))
-      else Iterator.continually(generateModel(sig))
-    val model = candidates.find { m =>
-      FOL.interpret(m, Context(), a).asBool && !FOL.interpret(m, Context(), b).asBool
-    }.get
     FOL.wfm(sig, model)
+    require(FOL.interpret(model, Context(), a).asBool && !FOL.interpret(model, Context(), b).asBool,
+      "Paired B2 example must make A true and B false")
     FOLProblem(sig, model, a, showModel = false, secondFormula = Some(b))
-  }
-
-  private def generateSelectedPartnerModel(sig: FOLSignature): FOLFiniteModel = {
-    // Choose zero for every element; the relation holds exactly on that column.
-    val partner = DInt(0)
-    val interpretations = sig.syms.map { sym =>
-      if (sym.predicate) FOLSymIntp(sym.name, List("x", "y"), Equals(Var("y"), partner))
-      else FOLSymIntp(sym.name, List("x"), partner)
-    }
-    FOLFiniteModel(2, interpretations)
   }
 
   // A2 in 30,000 variant A problems: 35.2% true, 35.6% false, 29.2% integer.
