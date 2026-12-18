@@ -150,12 +150,12 @@ case class OperApply(op: Oper, args: Seq[Expr]) extends Expr {
       op.toString + args.mkString("(", ",", ")")
     }
   }
-  def toSTeX = SMacroApplication(op.stexname, args.map { a =>
-    val rendered = a match {
-      case _: QuantifiedForm if op != Neg => s"\\left(${a.toSTeX}\\right)"
-      case _ => a.toSTeX
+  def toSTeX = SMacroApplication(op.stexname, args.zipWithIndex.map { case (a, i) =>
+    val bracket = op match {
+      case _: COper => Oper.argumentNeedsBrackets(op, a, i < args.length - 1)
+      case _ => a.isInstanceOf[QuantifiedForm]
     }
-    SPlainText(rendered)
+    SPlainText(if (bracket) s"\\left(${a.toSTeX}\\right)" else a.toSTeX)
   }, op.flexary).toString
   def toHTML = op.toHTML(args)
   def fvs = args.flatMap(_.fvs)
@@ -257,9 +257,10 @@ sealed abstract class Oper {
 
   def htmlRule: HTMLRule // may be null if toHTML is overridden
   def toHTML(args: Seq[Expr]): String = {
+    def renderArgs = args.zipWithIndex.map { case (arg, i) => argHTML(arg, i < args.length - 1) }
     htmlRule match {
-      case Infix(n) => s"<mrow>${args.map(argHTML(_, false)).mkString(s"<mo>$n</mo>")}</mrow>"
-      case Prefix(n) => s"<mrow><mo>$n</mo>${args.map(argHTML(_, true)).mkString}</mrow>"
+      case Infix(n) => s"<mrow>${renderArgs.mkString(s"<mo>$n</mo>")}</mrow>"
+      case Prefix(n) => s"<mrow><mo>$n</mo>${renderArgs.mkString}</mrow>"
       case SpecialTag(t) =>
         val parts = args.zipWithIndex.map { case (a, i) => if (t == "msup" && i == 0) argHTML(a, false) else a.toHTML }
         s"<$t>${parts.map(p => s"<mrow>$p</mrow>").mkString}</$t>"
@@ -268,19 +269,32 @@ sealed abstract class Oper {
     }
   }
 
-  private def argHTML(a: Expr, prefix: Boolean): String = {
-    val needed = a match {
-      case _: QuantifiedForm => !prefix
-      case o: OperApply =>
-        val p = o.op.precedence
-        p < precedence || (!prefix && p == precedence && !(o.op == this && Oper.associative(this)))
-      case _ => false
-    }
-    if (needed) Oper.bracket(a.toHTML) else a.toHTML
+  private def argHTML(a: Expr, hasRightSibling: Boolean): String = {
+    if (Oper.argumentNeedsBrackets(this, a, hasRightSibling)) Oper.bracket(a.toHTML)
+    else a.toHTML
   }
 }
 
 object Oper {
+  def argumentNeedsBrackets(op: Oper, arg: Expr, hasRightSibling: Boolean): Boolean =
+    needsPrecedenceBrackets(op, arg) || (hasRightSibling && hasOpenQuantifier(arg))
+
+  // A quantifier can absorb following text if no parentheses close its scope.
+  private def hasOpenQuantifier(expr: Expr): Boolean = expr match {
+    case _: QuantifiedForm => true
+    case OperApply(op: COper, args) =>
+      args.lastOption.exists(last => !needsPrecedenceBrackets(op, last) && hasOpenQuantifier(last))
+    case _ => false
+  }
+
+  private def needsPrecedenceBrackets(parent: Oper, arg: Expr): Boolean = arg match {
+    case OperApply(child, _) =>
+      child.precedence < parent.precedence ||
+        (child.precedence == parent.precedence && !parent.htmlRule.isInstanceOf[Prefix] &&
+          !(child == parent && associative(parent)))
+    case _ => false
+  }
+
   /** binding strength for MathML rendering: higher binds tighter */
   def precedence(op: Oper): Int = op match {
     case MapsTo       => 5
