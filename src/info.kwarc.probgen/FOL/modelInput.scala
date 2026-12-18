@@ -178,10 +178,27 @@ object FOLModelInput {
   }
 
   def grade(input: String, sig: FOLSignature, formula: Expr, expected: Boolean): CheckResult =
+    gradeModel(input, sig) { model =>
+      if (FOL.interpret(model, Context(), formula).asBool == expected) Correct()
+      else PartiallyCorrect(0.5, "The model is well formed, but the formula has the wrong truth value.")
+    }
+
+  def gradePair(input: String, sig: FOLSignature, a: Expr, b: Expr): CheckResult =
+    gradeModel(input, sig) { model =>
+      val aIsTrue = FOL.interpret(model, Context(), a).asBool
+      val bIsFalse = !FOL.interpret(model, Context(), b).asBool
+      // Three points for a well-formed model and two per satisfied condition.
+      (aIsTrue, bIsFalse) match {
+        case (true, true) => Correct()
+        case (false, true) => PartiallyCorrect(5.0 / 7, "The model makes B false, but it also makes A false.")
+        case (true, false) => PartiallyCorrect(5.0 / 7, "The model makes A true, but it also makes B true.")
+        case (false, false) => PartiallyCorrect(3.0 / 7, "The model makes A false and B true.")
+      }
+    }
+
+  private def gradeModel(input: String, sig: FOLSignature)(check: FOLFiniteModel => CheckResult): CheckResult =
     Grader.onParsed(parse(input, sig).left.map(Html.esc)) { model =>
-      try {
-        if (FOL.interpret(model, Context(), formula).asBool == expected) Correct()
-        else PartiallyCorrect(0.5, "The model is well formed, but the formula has the wrong truth value.")
-      } catch { case NonFatal(e) => Incorrect(Html.esc(Option(e.getMessage).getOrElse("The formula could not be evaluated."))) }
+      try check(model)
+      catch { case NonFatal(e) => Incorrect(Html.esc(Option(e.getMessage).getOrElse("The formula could not be evaluated."))) }
     }
 }
