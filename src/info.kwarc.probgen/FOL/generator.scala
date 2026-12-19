@@ -22,8 +22,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     val model = generateModel(sig)
     val requireTrueFormula = Generator.chooseInt(1, 3) == 1
     val askForAllWitnesses = Generator.chooseInt(1, 3) == 1
-    val exampleWitness = Option.when(requireTrueFormula)(Context("x" -> Generator.choose(model.universe)))
-    val example = generateSignatureExample(sig, model, exampleWitness)
+    val example = generateSignatureExample(sig, model, requireTrueFormula)
     val term = generateInterpretationExpression(sig, model)
     FOL.wfm(sig, model)
     FOL.wff(sig, Nil, example)
@@ -31,6 +30,233 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     FOLProblem(sig, model, example, showModel = true, term = Some(term),
       witnessFormula = Some(generateWitnessFormula(sig, model)),
       requireTrueFormula = requireTrueFormula, askForAllWitnesses = askForAllWitnesses)
+  }
+
+  // For the harder A1, choose each atom's polarity at one witness and bind x existentially.
+  private def generateSignatureExample(sig: FOLSignature, model: FOLFiniteModel,
+                                       requireTrueFormula: Boolean): Expr = {
+    val witness = Option.when(requireTrueFormula)(Context("x" -> Generator.choose(model.universe)))
+    val nested = functions(sig).foldLeft[Expr](x) { (term, f) =>
+      AbstractFunSym(f.name)((term :: List.fill(f.arity - 1)(x))*)
+    }
+    val atoms = predicates(sig).zipWithIndex.map { (p, i) =>
+      val first = if (i == 0) nested else x
+      AbstractPredSym(p.name)((first :: List.fill(p.arity - 1)(x))*)
+    } ++ constants(sig).map(c => Equals(x, c))
+    val conjuncts = atoms.map { atom =>
+      if (witness.exists(ctx => !FOL.interpret(model, ctx, atom).asBool)) Neg(atom) else atom
+    }
+    QuantifiedForm(witness.isEmpty, "x", AbstractDomain, conjuncts.reduce((left, right) => And(left, right)))
+  }
+
+  // A2 in 30,000 variant A problems: 35.2% true, 35.6% false, 29.2% integer.
+  // Among Boolean answers, 49.7% were true.
+  private def generateInterpretationExpression(sig: FOLSignature, mod: FOLFiniteModel): Expr = {
+    val hasConstants = constants(sig).nonEmpty
+    if (hasConstants && Generator.chooseBoolean(0.5))
+      generateGroundInterpretationTerm(sig)
+    else {
+      // Without constants, individual terms necessarily contain variables, so
+      // bind them before asking students for an interpretation without an assignment.
+      val expected = Generator.chooseBoolean(0.5)
+      if (!hasConstants || Generator.chooseBoolean(0.25))
+        generateQuantifiedInterpretation(sig, mod, expected)
+      else {
+        val candidate = generateGroundFormula(sig)
+        // Balance true and false answers instead of inheriting a bias from the model.
+        if (FOL.interpret(mod, Context(), candidate).asBool == expected) candidate else negate(candidate)
+      }
+    }
+  }
+
+  private def generateGroundInterpretationTerm(sig: FOLSignature): Expr = {
+    val leaves = constants(sig)
+    val functionSymbols = functions(sig)
+    def constant(): Expr = Generator.choose(leaves)
+
+    // Depth alone allowed generation to stop at f(c). Build a chain explicitly
+    // so every integer interpretation question requires 2-3 function applications.
+    (0 until Generator.chooseInt(2, 3)).foldLeft(constant()) { (nested, _) =>
+      val sym = Generator.choose(functionSymbols)
+      val args = List.fill(sym.arity)(constant())
+        .updated(Generator.chooseInt(0, sym.arity - 1), nested)
+      AbstractFunSym(sym.name)(args*)
+    }
+  }
+
+  private def generateGroundFormula(sig: FOLSignature): Expr = {
+    val leaves = constants(sig)
+    def atom(): Expr = {
+      val left = shallowTerm(sig, leaves)
+      val right = shallowTerm(sig, leaves)
+      if (left != right && Generator.chooseBoolean(0.3)) Equals(left, right)
+      else {
+        val p = Generator.choose(predicates(sig))
+        AbstractPredSym(p.name)(List.fill(p.arity)(shallowTerm(sig, leaves))*)
+      }
+    }
+    if (Generator.chooseBoolean(0.2)) atom()
+    else Generator.chooseInt(0, 3) match {
+      case 0 => Neg(atom())
+      case 1 => And(atom(), atom())
+      case 2 => Or(atom(), atom())
+      case _ => Implies(atom(), atom())
+    }
+  }
+
+  private def negate(expr: Expr): Expr = expr match {
+    case OperApply(Neg, Seq(body)) => body
+    case _ => Neg(expr)
+  }
+
+  private def generateQuantifiedInterpretation(sig: FOLSignature, mod: FOLFiniteModel,
+                                               expected: Boolean): Expr = {
+    val p = Generator.choose(predicates(sig))
+    val atom = AbstractPredSym(p.name)(List.fill(p.arity)(x)*)
+    val nested = predicateWithFunction(sig, p, () => x)
+    // Keep at most three operators or symbols, excluding variables.
+    val candidates = for {
+      universal <- List(true, false)
+      body <- List(atom, Neg(atom), nested)
+    } yield QuantifiedForm(universal, "x", AbstractDomain, body)
+    Generator.choose(candidates.filter(c => FOL.interpret(mod, Context(), c).asBool == expected))
+  }
+
+  // A3 in the same sample: 1.58 witnesses on average, with 0 to 4 observed.
+  // For 0 (answer "-"), 1, 2, 3, and 4 witnesses, the shares were 21.5%, 29.2%, 28.2%, 12.4%, and 8.7%.
+  private def generateWitnessFormula(sig: FOLSignature, mod: FOLFiniteModel): Expr = {
+    val leaves = x :: constants(sig)
+    val atom = predicateWithFunction(sig, Generator.choose(predicates(sig)), () => Generator.choose(leaves))
+    val count = FOL.satisfyingElements(mod, "x", atom).size
+    // Keep an empty witness set when the atom is constant on D.
+    val formula = if (count == mod.size || (count > 0 && Generator.chooseBoolean(0.5))) Neg(atom) else atom
+    FOL.wff(sig, List("x"), formula)
+    formula
+  }
+
+  private def predicateWithFunction(sig: FOLSignature, p: FOLSym, sampleLeaf: () => Expr): Expr = {
+    val f = Generator.choose(functions(sig))
+    val applied = AbstractFunSym(f.name)((x :: List.fill(f.arity - 1)(sampleLeaf()))*)
+    val args = List.fill(p.arity)(sampleLeaf()).updated(Generator.chooseInt(0, p.arity - 1), applied)
+    AbstractPredSym(p.name)(args*)
+  }
+
+  private enum FormulaFamily {
+    case UnequalTerms, OppositePredicateValues, ReachTarget
+  }
+
+  private def generateFamilyCandidate(available: FOLSignature, family: FormulaFamily): Expr = {
+    import FormulaFamily.*
+    val constantTerms = constants(available)
+    val ground = constantTerms.nonEmpty && Generator.chooseBoolean(0.25)
+    val leaves = if (ground) constantTerms else x :: constantTerms
+    val functionSymbols = functions(available)
+    val predicateSymbols = predicates(available)
+    def term(): Expr = shallowTerm(available, leaves)
+    def close(body: Expr, universal: Boolean): Expr =
+      if (body.fvs.contains("x")) QuantifiedForm(universal, "x", AbstractDomain, body) else body
+
+    family match {
+      case UnequalTerms =>
+        val universal = !ground && Generator.chooseBoolean(0.65)
+        if (!ground && Generator.chooseBoolean(0.35)) {
+          // A universal version forces the function to have no fixed points.
+          val f = Generator.choose(functionSymbols)
+          val applied = AbstractFunSym(f.name)(List.fill(f.arity)(x)*)
+          close(Neg(Equals(applied, x)), universal)
+        } else close(Neg(Equals(term(), term())), universal)
+
+      case OppositePredicateValues =>
+        val binaryPredicates = predicateSymbols.filter(_.arity == 2)
+        if (!ground && binaryPredicates.nonEmpty && Generator.chooseBoolean(0.45)) {
+          val p = AbstractPredSym(Generator.choose(binaryPredicates).name)
+          val f = Generator.choose(functionSymbols)
+          val other = AbstractFunSym(f.name)((x :: List.fill(f.arity - 1)(term()))*)
+          val pair = List(x, x).updated(Generator.chooseInt(0, 1), other)
+          close(And(p(pair*), Neg(p(x, x))), universal = true)
+        } else {
+          val sym = Generator.choose(predicateSymbols)
+          val p = AbstractPredSym(sym.name)
+          val positive = p(List.fill(sym.arity)(term())*)
+          val negative = p(List.fill(sym.arity)(term())*)
+          close(And(positive, Neg(negative)), universal = false)
+        }
+
+      case ReachTarget =>
+        val f = Generator.choose(functionSymbols)
+        val args = List.fill(f.arity)(term())
+        val target = term()
+        val distinctInput = Generator.choose(args)
+        val reaches = Equals(AbstractFunSym(f.name)(args*), target)
+        close(And(reaches, Neg(Equals(distinctInput, target))), universal = false)
+    }
+  }
+
+  private def interpretation(sym: FOLSym, body: Expr): FOLSymIntp =
+    FOLSymIntp(sym.name, List("x", "y").take(sym.arity), body)
+
+  // Variant B: derive the signature for B1 and find example models for B2 and B3.
+  private def generateConstructionProblem(available: FOLSignature): FOLProblem = {
+    val family = Generator.choose(FormulaFamily.values.toList)
+    val (sig, model, formula) = Iterator.continually(generateFamilyCandidate(available, family)).flatMap { formula =>
+      val used = FOL.usedSymbols(formula)
+      val signature = FOLSignature(available.syms.filter(s => used.contains(s.name)))
+      def satisfies(model: FOLFiniteModel): Boolean = FOL.interpret(model, Context(), formula).asBool
+      Iterator.fill(12)(generateModel(signature)).find(satisfies)
+        .map(witness => (signature, witness, formula))
+    }.next()
+
+    // On a singleton all terms agree and each predicate application has the same value.
+    val countermodel = FOLFiniteModel(1, sig.syms.map { sym =>
+      interpretation(sym, if (sym.predicate) DBool(false) else DInt(0))
+    })
+    FOL.wff(sig, Nil, formula)
+    FOL.wfm(sig, model)
+    FOL.wfm(sig, countermodel)
+    require(!FOL.interpret(countermodel, Context(), formula).asBool, "B2 example must falsify the formula")
+    FOLProblem(sig, model, formula, showModel = false, counterModel = Some(countermodel))
+  }
+
+  private enum PairedFormulaFamily {
+    case LocalWitnesses, SelectedPartner, UndoMove
+  }
+
+  // Paired B2: vary the symbol names in one of three fixed formula pairs.
+  private def generatePairedConstructionProblem(): FOLProblem = {
+    import PairedFormulaFamily.*
+    val family = Generator.choose(PairedFormulaFamily.values.toList)
+    val y = Var("y")
+    val function = FOLSym(Generator.choose(functionNames), 1, predicate = false)
+    val predicate = FOLSym(Generator.choose(predicateNames), 2, predicate = true)
+    val f = AbstractFunSym(function.name)
+    val p = AbstractPredSym(predicate.name)
+    def forall(variable: Var, body: Expr): Expr = QuantifiedForm(true, variable.name, AbstractDomain, body)
+    def exists(variable: Var, body: Expr): Expr = QuantifiedForm(false, variable.name, AbstractDomain, body)
+
+    val (definitions, a, b) = family match {
+      case LocalWitnesses =>
+        val body = p(x, y)
+        (List(predicate -> Equals(x, y)), forall(x, exists(y, body)), exists(y, forall(x, body)))
+
+      case SelectedPartner =>
+        val partner = DInt(0)
+        (List(function -> partner, predicate -> Equals(y, partner)),
+          forall(x, p(x, f(x))), forall(x, forall(y, p(x, y))))
+
+      case UndoMove =>
+        val undo = forall(x, Equals(f(f(x)), x))
+        val identity = forall(x, Equals(f(x), x))
+        (List(function -> Minus(DInt(1), x)), undo, identity)
+    }
+
+    val sig = FOLSignature(definitions.map(_._1))
+    val model = FOLFiniteModel(2, definitions.map((sym, body) => interpretation(sym, body)))
+    FOL.wff(sig, Nil, a)
+    FOL.wff(sig, Nil, b)
+    FOL.wfm(sig, model)
+    require(FOL.interpret(model, Context(), a).asBool && !FOL.interpret(model, Context(), b).asBool,
+      "Paired B2 example must make A true and B false")
+    FOLProblem(sig, model, a, showModel = false, secondFormula = Some(b))
   }
 
   private def generateSignature(): FOLSignature = {
@@ -99,233 +325,5 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
       val f = Generator.choose(functions(sig))
       AbstractFunSym(f.name)(List.fill(f.arity)(leaf())*)
     }
-  }
-
-  private def generateGroundFormula(sig: FOLSignature): Expr = {
-    val leaves = constants(sig)
-    def atom(): Expr = {
-      val left = shallowTerm(sig, leaves)
-      val right = shallowTerm(sig, leaves)
-      if (left != right && Generator.chooseBoolean(0.3)) Equals(left, right)
-      else {
-        val p = Generator.choose(predicates(sig))
-        AbstractPredSym(p.name)(List.fill(p.arity)(shallowTerm(sig, leaves))*)
-      }
-    }
-    if (Generator.chooseBoolean(0.2)) atom()
-    else Generator.chooseInt(0, 3) match {
-      case 0 => Neg(atom())
-      case 1 => And(atom(), atom())
-      case 2 => Or(atom(), atom())
-      case _ => Implies(atom(), atom())
-    }
-  }
-
-  private def negate(expr: Expr): Expr = expr match {
-    case OperApply(Neg, Seq(body)) => body
-    case _ => Neg(expr)
-  }
-
-  // For the harder A1, choose each atom's polarity at one witness and bind x existentially.
-  private def generateSignatureExample(sig: FOLSignature, model: FOLFiniteModel,
-                                       witness: Option[Context]): Expr = {
-    val nested = functions(sig).foldLeft[Expr](x) { (term, f) =>
-      AbstractFunSym(f.name)((term :: List.fill(f.arity - 1)(x))*)
-    }
-    val atoms = predicates(sig).zipWithIndex.map { (p, i) =>
-      val first = if (i == 0) nested else x
-      AbstractPredSym(p.name)((first :: List.fill(p.arity - 1)(x))*)
-    } ++ constants(sig).map(c => Equals(x, c))
-    val conjuncts = atoms.map { atom =>
-      if (witness.exists(ctx => !FOL.interpret(model, ctx, atom).asBool)) Neg(atom) else atom
-    }
-    QuantifiedForm(witness.isEmpty, "x", AbstractDomain, conjuncts.reduce((left, right) => And(left, right)))
-  }
-
-  private enum FormulaFamily {
-    case UnequalTerms, OppositePredicateValues, ReachTarget
-  }
-
-  private def generateFamilyCandidate(available: FOLSignature, family: FormulaFamily): Expr = {
-    import FormulaFamily.*
-    val constantTerms = constants(available)
-    val ground = constantTerms.nonEmpty && Generator.chooseBoolean(0.25)
-    val leaves = if (ground) constantTerms else x :: constantTerms
-    val functionSymbols = functions(available)
-    val predicateSymbols = predicates(available)
-    def term(): Expr = shallowTerm(available, leaves)
-    def close(body: Expr, universal: Boolean): Expr =
-      if (body.fvs.contains("x")) QuantifiedForm(universal, "x", AbstractDomain, body) else body
-
-    family match {
-      case UnequalTerms =>
-        val universal = !ground && Generator.chooseBoolean(0.65)
-        if (!ground && Generator.chooseBoolean(0.35)) {
-          // A universal version forces the function to have no fixed points.
-          val f = Generator.choose(functionSymbols)
-          val applied = AbstractFunSym(f.name)(List.fill(f.arity)(x)*)
-          close(Neg(Equals(applied, x)), universal)
-        } else close(Neg(Equals(term(), term())), universal)
-
-      case OppositePredicateValues =>
-        val binaryPredicates = predicateSymbols.filter(_.arity == 2)
-        if (!ground && binaryPredicates.nonEmpty && Generator.chooseBoolean(0.45)) {
-          val p = AbstractPredSym(Generator.choose(binaryPredicates).name)
-          val f = Generator.choose(functionSymbols)
-          val other = AbstractFunSym(f.name)((x :: List.fill(f.arity - 1)(term()))*)
-          val pair = List(x, x).updated(Generator.chooseInt(0, 1), other)
-          close(And(p(pair*), Neg(p(x, x))), universal = true)
-        } else {
-          val sym = Generator.choose(predicateSymbols)
-          val p = AbstractPredSym(sym.name)
-          val positive = p(List.fill(sym.arity)(term())*)
-          val negative = p(List.fill(sym.arity)(term())*)
-          close(And(positive, Neg(negative)), universal = false)
-        }
-
-      case ReachTarget =>
-        val f = Generator.choose(functionSymbols)
-        val args = List.fill(f.arity)(term())
-        val target = term()
-        val distinctInput = Generator.choose(args)
-        val reaches = Equals(AbstractFunSym(f.name)(args*), target)
-        close(And(reaches, Neg(Equals(distinctInput, target))), universal = false)
-    }
-  }
-
-  private def interpretation(sym: FOLSym, body: Expr): FOLSymIntp =
-    FOLSymIntp(sym.name, List("x", "y").take(sym.arity), body)
-
-  // Variant B: derive the signature for B1 and find example models for B2 and B3.
-  private def generateConstructionProblem(available: FOLSignature): FOLProblem = {
-    val family = Generator.choose(FormulaFamily.values.toList)
-    val (sig, model, formula) = Iterator.continually {
-      val formula = generateFamilyCandidate(available, family)
-      val used = FOL.usedSymbols(formula)
-      (FOLSignature(available.syms.filter(s => used.contains(s.name))), formula)
-    }.flatMap { (signature, formula) =>
-      def satisfies(model: FOLFiniteModel): Boolean = FOL.interpret(model, Context(), formula).asBool
-      Iterator.fill(12)(generateModel(signature)).find(satisfies)
-        .map(witness => (signature, witness, formula))
-    }.next()
-
-    // On a singleton all terms agree and each predicate application has the same value.
-    val countermodel = FOLFiniteModel(1, sig.syms.map { sym =>
-      interpretation(sym, if (sym.predicate) DBool(false) else DInt(0))
-    })
-    FOL.wff(sig, Nil, formula)
-    FOL.wfm(sig, model)
-    FOL.wfm(sig, countermodel)
-    require(!FOL.interpret(countermodel, Context(), formula).asBool, "B2 example must falsify the formula")
-    FOLProblem(sig, model, formula, showModel = false, counterModel = Some(countermodel))
-  }
-
-  private enum PairedFormulaFamily {
-    case LocalWitnesses, SelectedPartner, UndoMove
-  }
-
-  // Paired B2: vary the symbol names in one of three fixed formula pairs.
-  private def generatePairedConstructionProblem(): FOLProblem = {
-    import PairedFormulaFamily.*
-    val family = Generator.choose(PairedFormulaFamily.values.toList)
-    val y = Var("y")
-    val function = FOLSym(Generator.choose(functionNames), 1, predicate = false)
-    val predicate = FOLSym(Generator.choose(predicateNames), 2, predicate = true)
-    val f = AbstractFunSym(function.name)
-    val p = AbstractPredSym(predicate.name)
-    def forall(variable: Var, body: Expr): Expr = QuantifiedForm(true, variable.name, AbstractDomain, body)
-    def exists(variable: Var, body: Expr): Expr = QuantifiedForm(false, variable.name, AbstractDomain, body)
-
-    val (definitions, a, b) = family match {
-      case LocalWitnesses =>
-        val body = p(x, y)
-        (List(predicate -> Equals(x, y)), forall(x, exists(y, body)), exists(y, forall(x, body)))
-
-      case SelectedPartner =>
-        val partner = DInt(0)
-        (List(function -> partner, predicate -> Equals(y, partner)),
-          forall(x, p(x, f(x))), forall(x, forall(y, p(x, y))))
-
-      case UndoMove =>
-        val undo = forall(x, Equals(f(f(x)), x))
-        val identity = forall(x, Equals(f(x), x))
-        (List(function -> Minus(DInt(1), x)), undo, identity)
-    }
-
-    val sig = FOLSignature(definitions.map(_._1))
-    val model = FOLFiniteModel(2, definitions.map((sym, body) => interpretation(sym, body)))
-    FOL.wff(sig, Nil, a)
-    FOL.wff(sig, Nil, b)
-    FOL.wfm(sig, model)
-    require(FOL.interpret(model, Context(), a).asBool && !FOL.interpret(model, Context(), b).asBool,
-      "Paired B2 example must make A true and B false")
-    FOLProblem(sig, model, a, showModel = false, secondFormula = Some(b))
-  }
-
-  // A2 in 30,000 variant A problems: 35.2% true, 35.6% false, 29.2% integer.
-  // Among Boolean answers, 49.7% were true.
-  private def generateInterpretationExpression(sig: FOLSignature, mod: FOLFiniteModel): Expr = {
-    val hasConstants = constants(sig).nonEmpty
-    if (hasConstants && Generator.chooseBoolean(0.5))
-      generateGroundInterpretationTerm(sig)
-    else {
-      // Without constants, individual terms necessarily contain variables, so
-      // bind them before asking students for an interpretation without an assignment.
-      val expected = Generator.chooseBoolean(0.5)
-      if (!hasConstants || Generator.chooseBoolean(0.25))
-        generateQuantifiedInterpretation(sig, mod, expected)
-      else {
-        val candidate = generateGroundFormula(sig)
-        // Balance true and false answers instead of inheriting a bias from the model.
-        if (FOL.interpret(mod, Context(), candidate).asBool == expected) candidate else negate(candidate)
-      }
-    }
-  }
-
-  private def predicateWithFunction(sig: FOLSignature, p: FOLSym, leaf: => Expr): Expr = {
-    val f = Generator.choose(functions(sig))
-    val applied = AbstractFunSym(f.name)((x :: List.fill(f.arity - 1)(leaf))*)
-    val args = List.fill(p.arity)(leaf).updated(Generator.chooseInt(0, p.arity - 1), applied)
-    AbstractPredSym(p.name)(args*)
-  }
-
-  // A3 in the same sample: 1.58 witnesses on average, with 0 to 4 observed.
-  // For 0 (answer "-"), 1, 2, 3, and 4 witnesses, the shares were 21.5%, 29.2%, 28.2%, 12.4%, and 8.7%.
-  private def generateWitnessFormula(sig: FOLSignature, mod: FOLFiniteModel): Expr = {
-    val leaves = x :: constants(sig)
-    val atom = predicateWithFunction(sig, Generator.choose(predicates(sig)), Generator.choose(leaves))
-    val count = FOL.satisfyingElements(mod, "x", atom).size
-    // Keep an empty witness set when the atom is constant on D.
-    val formula = if (count == mod.size || (count > 0 && Generator.chooseBoolean(0.5))) Neg(atom) else atom
-    FOL.wff(sig, List("x"), formula)
-    formula
-  }
-
-  private def generateGroundInterpretationTerm(sig: FOLSignature): Expr = {
-    val leaves = constants(sig)
-    val functionSymbols = functions(sig)
-    def constant(): Expr = Generator.choose(leaves)
-
-    // Depth alone allowed generation to stop at f(c). Build a chain explicitly
-    // so every integer interpretation question requires 2-3 function applications.
-    (0 until Generator.chooseInt(2, 3)).foldLeft(constant()) { (nested, _) =>
-      val sym = Generator.choose(functionSymbols)
-      val args = List.fill(sym.arity)(constant())
-        .updated(Generator.chooseInt(0, sym.arity - 1), nested)
-      AbstractFunSym(sym.name)(args*)
-    }
-  }
-
-  private def generateQuantifiedInterpretation(sig: FOLSignature, mod: FOLFiniteModel,
-                                               expected: Boolean): Expr = {
-    val p = Generator.choose(predicates(sig))
-    val atom = AbstractPredSym(p.name)(List.fill(p.arity)(x)*)
-    val nested = predicateWithFunction(sig, p, x)
-    // Keep at most three operators or symbols, excluding variables.
-    val candidates = for {
-      universal <- List(true, false)
-      body <- List(atom, Neg(atom), nested)
-    } yield QuantifiedForm(universal, "x", AbstractDomain, body)
-    Generator.choose(candidates.filter(c => FOL.interpret(mod, Context(), c).asBool == expected))
   }
 }
