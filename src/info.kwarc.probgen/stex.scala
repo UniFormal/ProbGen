@@ -52,7 +52,7 @@ case class SProblem(intro: STeXSyntax, subproblems: List[SSubproblem], generated
 
 /** @param answerHint the answer format, shown as the input's placeholder (only in HTML) */
 case class SSubproblem(pts: Int, question: SText, solution: SSolution, subId: String = "",
-                       answerHint: String = "") extends SEnvironment("subproblem", 1) {
+                       answerHint: String = "", multilineAnswer: Boolean = false) extends SEnvironment("subproblem", 1) {
   override def params = SParams("pts" -> pts.toString)
   def body = List(question, solution)
   override def toHTML: String = {
@@ -61,6 +61,7 @@ case class SSubproblem(pts: Int, question: SText, solution: SSolution, subId: St
     // a question with check boxes is answered by ticking them (see main.checkAnswer)
     val input =
       if (SChoices.open(question)) """<span class="answer-note">Tick the statements that are true.</span>"""
+      else if (multilineAnswer) s"""<textarea id="ans-$id" rows="5" placeholder="$placeholder" autocomplete="off" spellcheck="false" aria-label="Answer"></textarea>"""
       else s"""<input type="text" id="ans-$id" placeholder="$placeholder" autocomplete="off"/>"""
     s"""<div class="subproblem" id="sub-$id">
       <div class="subproblem-question"><b>[$pts pts]</b> ${question.toHTML}</div>

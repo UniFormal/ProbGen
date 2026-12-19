@@ -9,7 +9,8 @@ case class DefinedWord(text: String, archive: String, module: String, symbol: St
   private def path = module.takeWhile(_ != '?')
   private def name = module.drop(path.length + 1)
   def uri = s"http://mathhub.info?a=$archive&p=$path&m=$name&s=$symbol"
-  def usemodule = s"\\usemodule[$archive]{$module}"
+  // Structure members have their own URI, but their enclosing module supplies the TeX import.
+  def usemodule = s"\\usemodule[$archive]{$path?${name.takeWhile(_ != '/')}}"
 
   def s: DefinedWord = copy(text = if (plural.nonEmpty) plural else text + "s")
   def cap: DefinedWord = copy(text = text.capitalize, plural = plural.capitalize)
@@ -66,6 +67,17 @@ object Words {
   val equivalent = w("smglom/logic", "mod?equivalent", "equivalent")
   val cnf = w("smglom/logic", "mod?normal-forms", "CNF", "Conjunctive Normal Form")
   val dnf = w("smglom/logic", "mod?normal-forms", "DNF", "Disjunctive Normal Form")
+
+  val firstOrderLogicWithEquality = w("smglom/logic", "mod?pl1eq", "FOLEQ", "first-order logic with equality")
+  val folSignature = w("smglom/logic", "mod?first-order-signature", "first-order signature", "signature")
+  val functionConstant = w("smglom/logic", "mod?first-order-signature/first-order signature", "function constant")
+  val predicateConstant = w("smglom/logic", "mod?first-order-signature/first-order signature", "predicate constant")
+  val arity = w("smglom/sets", "mod?arity", "arity", plural = "arities")
+  val closed = w("smglom/grammar", "mod?free-bound", "closed")
+  val wellFormed = w("smglom/grammar", "mod?wfexp", "well-formed")
+  val folModel = w("smglom/logic", "mod?pl1-model", "first-order model", "model")
+  val universe = w("smglom/logic", "mod?pl1-model/first-order model", "universe")
+  val interpretation = w("smglom/logic", "mod?pl1-model/first-order model", "interpretation")
 
   val mdp = w("smglom/probability", "mod?MDP", "MDP")
   val reward = w("smglom/probability", "mod?MDP", "reward")
