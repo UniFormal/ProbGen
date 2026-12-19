@@ -13,15 +13,15 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
 
   def make(): FOLProblem = {
     if (Generator.chooseBoolean(0.5)) generateInterpretationProblem(generateSignature())
-    else if (Generator.chooseInt(1, 3) == 1) generatePairedConstructionProblem()
+    else if (Generator.chooseInt(1, 3) == 1) generatePairedConstructionProblem() // B2*
     else generateConstructionProblem(generateSignature())
   }
 
   // Variant A: generate the displayed model and the expressions for A1–A3.
   private def generateInterpretationProblem(sig: FOLSignature): FOLProblem = {
     val model = generateModel(sig)
-    val requireTrueFormula = Generator.chooseInt(1, 3) == 1
-    val askForAllWitnesses = Generator.chooseInt(1, 3) == 1
+    val requireTrueFormula = Generator.chooseInt(1, 3) == 1 // A1*: also true in the given model
+    val askForAllWitnesses = Generator.chooseInt(1, 3) == 1 // A3*: give all witnesses
     val example = generateSignatureExample(sig, model, requireTrueFormula)
     val term = generateInterpretationExpression(sig, model)
     FOL.wfm(sig, model)
@@ -32,7 +32,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
       requireTrueFormula = requireTrueFormula, askForAllWitnesses = askForAllWitnesses)
   }
 
-  // For the harder A1, choose each atom's polarity at one witness and bind x existentially.
+  // For A1*, choose each atom's polarity at one witness and bind x existentially.
   private def generateSignatureExample(sig: FOLSignature, model: FOLFiniteModel,
                                        requireTrueFormula: Boolean): Expr = {
     val witness = Option.when(requireTrueFormula)(Context("x" -> Generator.choose(model.universe)))
@@ -221,7 +221,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     case LocalWitnesses, SelectedPartner, UndoMove
   }
 
-  // Paired B2: vary the symbol names in one of three fixed formula pairs.
+  // B2*: vary the symbol names in one of three fixed formula pairs.
   private def generatePairedConstructionProblem(): FOLProblem = {
     import PairedFormulaFamily.*
     val family = Generator.choose(PairedFormulaFamily.values.toList)

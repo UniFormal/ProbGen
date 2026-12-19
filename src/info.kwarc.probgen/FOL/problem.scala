@@ -4,15 +4,17 @@ import SText.*
 
 /**
   * Variant A (showModel = true) gives the signature and model.
-  * A1: write a closed formula that uses every signature symbol, sometimes requiring it to be true in the model.
+  * A1: write a closed formula that uses every signature symbol.
+  * A1*: also require the formula to be true in the given model.
   * A2: evaluate an expression in the given model.
-  * A3: give one or all elements of D satisfying the formula, or "-" if none exists.
+  * A3: give one element of D satisfying the formula, or "-" if none exists.
+  * A3*: give all satisfying elements, or "-" if none exist.
   *
   * Variant B (showModel = false) gives one or two closed formulas.
   * B1: give the smallest shared signature and use the self-grading rubric.
   * B2: give a finite model that makes the formula false.
   * B3: give a finite model that makes the formula true.
-  * With two formulas, B2 asks for one model making A true and B false, and B3 is omitted.
+  * B2*: give one model making A true and B false. This replaces B2 and B3.
   *
   * Preconditions: wfs(sig), wfm(sig,mod), wff(sig,Nil,form).
   * If present, the interpretation expression must be a closed term or formula,
@@ -206,16 +208,16 @@ case class FOLProblem(sig: FOLSignature, mod: FOLFiniteModel, form: Expr,
     }
   }
 
-  GroupConstraint(1, 1, GiveFormula)       // A1
+  GroupConstraint(1, 1, GiveFormula)       // A1 or A1*
   GroupConstraint(1, 1, GiveSignature)     // B1
   secondFormula match {
     case Some(other) =>
       GroupConstraint(1, 1, new ModelQuestion("givepairedmodel", 7,
         x"${Var("A")} is true and ${Var("B")} is false", Some(mod), showSyntax = true,
-        gradeAnswer = input => FOLModelInput.gradePair(input, sig, form, other))) // B2 with two formulas
+        gradeAnswer = input => FOLModelInput.gradePair(input, sig, form, other))) // B2*
     case None => GroupConstraint(1, 1, GiveCountermodel) // B2 with one formula
   }
   GroupConstraint(1, 1, GiveModel)         // B3
   term.foreach(expr => GroupConstraint(1, 1, new InterpretTerm(expr)))           // A2
-  witnessFormula.foreach(formula => GroupConstraint(1, 1, new WitnessQuestion(formula))) // A3
+  witnessFormula.foreach(formula => GroupConstraint(1, 1, new WitnessQuestion(formula))) // A3 or A3*
 }
