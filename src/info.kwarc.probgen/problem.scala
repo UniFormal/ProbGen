@@ -47,6 +47,8 @@ trait Problem[PD <: Problem[PD]] {
 
     /** the expected answer format, shown in the empty answer field */
     def answerHint: String = ""
+    /** Opt in to a multiline editor for longer structured answers. */
+    def multilineAnswer: Boolean = false
 
     /**
       * The entry point for grading an answer; callers use this, not `checkSolution`.
@@ -80,7 +82,8 @@ trait Problem[PD <: Problem[PD]] {
       question(),
       SSolution(testspace, List(solution())),
       uid,
-      answerHint
+      answerHint,
+      multilineAnswer
     )
   }
 

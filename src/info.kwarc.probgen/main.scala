@@ -204,7 +204,7 @@ object main {
     */
   @JSExportTopLevel("checkAnswer")
   def checkAnswer(id: String): Unit = {
-    val inputEl = document.getElementById(s"ans-$id").asInstanceOf[html.Input]
+    val inputEl = document.getElementById(s"ans-$id").asInstanceOf[html.Element]
     val fbEl    = document.getElementById(s"fb-$id").asInstanceOf[html.Element]
 
     findQuestion(id) match {
@@ -216,7 +216,9 @@ object main {
         val boxes = document.querySelectorAll(s"#sub-$id input.choice-input")
         val answer =
           if (boxes.length > 0) (0 until boxes.length).map(i => if (boxes(i).asInstanceOf[html.Input].checked) "T" else "F").mkString(",")
-          else inputEl.value
+          else if (inputEl == null) ""
+          else if (inputEl.tagName == "TEXTAREA") inputEl.asInstanceOf[html.TextArea].value
+          else inputEl.asInstanceOf[html.Input].value
         val res = sub.check(answer)
         if (inputEl != null) inputEl.style.borderColor = res.borderColor
         showFeedback(fbEl, res.cssClass, res.messageHtml(sub.pts))
