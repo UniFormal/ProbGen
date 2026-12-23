@@ -179,8 +179,9 @@ object FOLModelInput {
 
   def grade(input: String, sig: FOLSignature, formula: Expr, expected: Boolean): CheckResult =
     gradeModel(input, sig) { model =>
-      if (FOL.interpret(model, Context(), formula).asBool == expected) Correct()
-      else PartiallyCorrect(0.5, "The model is well formed, but the formula has the wrong truth value.")
+      val actual = FOL.interpret(model, Context(), formula).asBool
+      if (actual == expected) Correct()
+      else PartiallyCorrect(0.5, s"The model is well formed and makes the formula $actual. It should make the formula $expected.")
     }
 
   def gradePair(input: String, sig: FOLSignature, a: Expr, b: Expr): CheckResult =

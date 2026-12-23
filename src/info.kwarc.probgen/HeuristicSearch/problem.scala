@@ -4,7 +4,7 @@ import SText._
 
 case class HeuristicSearchProblem(graph: HeuristicSearchGraph, positions: Map[String, (Double, Double)]) extends Problem[HeuristicSearchProblem] {
   def intro() = SSnippet(List(
-    x"Each node shows its name and ${Words.heuristic} value. Each directed edge is labeled with its cost.",
+    x"Consider the graph below. Each node shows its name and ${Words.heuristic} value. Each edge is labeled with its cost.",
     SHeuristicSearchGraph(graph, positions),
     x"Assume you have already ${Words.expanded} the root node A. For each ${Words.searchAlgorithm}, list up to the next 4 expanded nodes, stopping at and including the goal node ${graph.nodes.map(_.name).max} if it is selected from the ${Words.fringe}. Include each state only on its first visit, even if it is expanded again, as permitted by the lecture algorithm. Stop if the goal is reached and list it as the last node. Break ties alphabetically."
   ), "\n")

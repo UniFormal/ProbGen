@@ -184,11 +184,14 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
 
       case ReachTarget =>
         val f = Generator.choose(functionSymbols)
-        val args = List.fill(f.arity)(term())
-        val target = term()
-        val distinctInput = Generator.choose(args)
-        val reaches = Equals(AbstractFunSym(f.name)(args*), target)
-        close(And(reaches, Neg(Equals(distinctInput, target))), universal = false)
+        val target = AbstractFunSym(f.name)(List.fill(f.arity)(x)*)
+        val predicate = Generator.choose(predicateSymbols)
+        val p = AbstractPredSym(predicate.name)
+        val onInput = p(x)
+        val coverage = close(Or(onInput, p(target)), universal = true)
+        val needsTarget = close(Neg(onInput), universal = false)
+        if (Generator.chooseBoolean(0.5)) And(coverage, needsTarget)
+        else And(needsTarget, coverage)
     }
   }
 
@@ -198,9 +201,12 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
   // Variant B: derive the signature for B1 and find example models for B2 and B3.
   private def generateConstructionProblem(available: FOLSignature): FOLProblem = {
     val family = Generator.choose(FormulaFamily.values.toList)
-    val (sig, model, formula) = Iterator.continually(generateFamilyCandidate(available, family)).flatMap { formula =>
+    val candidateSignature = if (family == FormulaFamily.ReachTarget)
+      FOLSignature(available.syms.map(s => if (s.predicate) s.copy(arity = 1) else s))
+    else available
+    val (sig, model, formula) = Iterator.continually(generateFamilyCandidate(candidateSignature, family)).flatMap { formula =>
       val used = FOL.usedSymbols(formula)
-      val signature = FOLSignature(available.syms.filter(s => used.contains(s.name)))
+      val signature = FOLSignature(candidateSignature.syms.filter(s => used.contains(s.name)))
       def satisfies(model: FOLFiniteModel): Boolean = FOL.interpret(model, Context(), formula).asBool
       Iterator.fill(12)(generateModel(signature)).find(satisfies)
         .map(witness => (signature, witness, formula))
@@ -218,7 +224,7 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
   }
 
   private enum PairedFormulaFamily {
-    case LocalWitnesses, SelectedPartner, UndoMove
+    case LocalWitnesses, TwoPredicateWitnesses, UndoMove
   }
 
   // B2*: vary the symbol names in one of three fixed formula pairs.
@@ -227,7 +233,8 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     val family = Generator.choose(PairedFormulaFamily.values.toList)
     val y = Var("y")
     val function = FOLSym(Generator.choose(functionNames), 1, predicate = false)
-    val predicate = FOLSym(Generator.choose(predicateNames), 2, predicate = true)
+    val predicateArity = if (family == TwoPredicateWitnesses) 1 else 2
+    val predicate = FOLSym(Generator.choose(predicateNames), predicateArity, predicate = true)
     val f = AbstractFunSym(function.name)
     val p = AbstractPredSym(predicate.name)
     def forall(variable: Var, body: Expr): Expr = QuantifiedForm(true, variable.name, AbstractDomain, body)
@@ -238,10 +245,11 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
         val body = p(x, y)
         (List(predicate -> Equals(x, y)), forall(x, exists(y, body)), exists(y, forall(x, body)))
 
-      case SelectedPartner =>
-        val partner = DInt(0)
-        (List(function -> partner, predicate -> Equals(y, partner)),
-          forall(x, p(x, f(x))), forall(x, forall(y, p(x, y))))
+      case TwoPredicateWitnesses =>
+        val target = f(x)
+        val witnesses = And(And(Neg(Equals(x, target)), p(x)), p(target))
+        (List(function -> DInt(1), predicate -> Less(x, DInt(2))),
+          exists(x, witnesses), forall(x, p(x)))
 
       case UndoMove =>
         val undo = forall(x, Equals(f(f(x)), x))
@@ -250,7 +258,8 @@ object FOLGenerator extends ProblemGenerator[FOLProblem] {
     }
 
     val sig = FOLSignature(definitions.map(_._1))
-    val model = FOLFiniteModel(2, definitions.map((sym, body) => interpretation(sym, body)))
+    val size = if (family == TwoPredicateWitnesses) 3 else 2
+    val model = FOLFiniteModel(size, definitions.map((sym, body) => interpretation(sym, body)))
     FOL.wff(sig, Nil, a)
     FOL.wff(sig, Nil, b)
     FOL.wfm(sig, model)
