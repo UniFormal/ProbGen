@@ -68,25 +68,30 @@ class FOLGradingTest extends AnyFunSuite {
 
   test("B2, B3, and paired B2 grade finite models in exam notation") {
     val sig = modelSignature
-    val witness = "D = {0,1}; I(f)(x) = 1; I(p) = {(0,1)}"
+    val witness = "D = {0,1}; I(f)(x) = 0; I(p) = {(0,0)}"
     val counterexample = "D = {0}; I(f)(x) = 0; I(p) = {}"
     val single = FOLProblem(sig, model(witness, sig),
-      formula("exists x. p(x,f(x)) and not p(x,x)", sig), showModel = false,
+      formula("(forall x. p(x,x) or p(f(x),f(x))) and (exists x. not p(x,x))", sig), showModel = false,
       counterModel = Some(model(counterexample, sig)))
     assert(single.GiveCountermodel.check(counterexample) == Correct())
-    assert(single.GiveCountermodel.check(witness).fraction == 0.5)
+    assert(single.GiveCountermodel.check(witness) == PartiallyCorrect(0.5,
+      "The model is well formed and makes the formula true. It should make the formula false."))
     assert(single.GiveModel.check(witness) == Correct())
-    assert(single.GiveModel.check(counterexample).fraction == 0.5)
+    assert(single.GiveModel.check(counterexample) == PartiallyCorrect(0.5,
+      "The model is well formed and makes the formula false. It should make the formula true."))
 
-    val partner = "D = {0,1}; I(f)(x) = 0; I(p) = {(0,0), (1,0)}"
-    val paired = FOLProblem(sig, model(partner, sig), formula("forall x. p(x,f(x))", sig),
-      showModel = false, secondFormula = Some(formula("forall x. forall y. p(x,y)", sig)))
+    val pairSignature = FOLSignature(List(FOLSym("f", 1, predicate = false), FOLSym("p", 1, predicate = true)))
+    val pairWitness = "D = {0,1,2}; I(f)(x) = 1; I(p) = {0,1}"
+    val paired = FOLProblem(pairSignature, model(pairWitness, pairSignature),
+      formula("exists x. x != f(x) and p(x) and p(f(x))", pairSignature),
+      showModel = false, secondFormula = Some(formula("forall x. p(x)", pairSignature)))
     val q = question(paired, "givepairedmodel")
-    assert(q.awardedPoints(q.check(partner)) == 7)
-    assert(q.check(partner.replace("; ", "\n")) == Correct())
+    assert(q.awardedPoints(q.check(pairWitness)) == 7)
+    assert(q.check(pairWitness.replace("; ", "\n")) == Correct())
     assert(q.awardedPoints(q.check("D = {0,1}; I(f)(x) = 0; I(p) = {}")) == 5)
-    assert(q.awardedPoints(q.check("D = {0,1}; I(f)(x) = 0; I(p)(x,y) = true")) == 5)
-    assert(q.check(partner.replace("I(f)(x) = 0", "I(f)(x) = x+1")).isInstanceOf[MalformedInput])
+    assert(q.awardedPoints(q.check("D = {0,1,2}; I(f)(x) = 1; I(p)(x) = true")) == 5)
+    assert(q.awardedPoints(q.check("D = {0,1}; I(f)(x) = 1; I(p) = {0,1}")) == 5)
+    assert(q.check(pairWitness.replace("I(f)(x) = 1", "I(f)(x) = x+1")).isInstanceOf[MalformedInput])
   }
 
   test("generated exercises have the expected question order, nine points, and valid example models") {
@@ -102,7 +107,9 @@ class FOLGradingTest extends AnyFunSuite {
         assert(holds(p.form, p.mod))
         p.secondFormula match {
           case Some(second) =>
-            assert(p.mod.universe == List(0, 1))
+            val usesBothKinds = p.sig.syms.exists(_.predicate) && p.sig.syms.exists(!_.predicate)
+            assert(p.mod.universe == (if (usesBothKinds) List(0, 1, 2) else List(0, 1)))
+            if (usesBothKinds) assert(p.sig.syms.forall(_.arity == 1))
             assert(!holds(second, p.mod))
             pairedB
           case None =>
